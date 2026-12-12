@@ -118,7 +118,7 @@ python3 scripts/verify-registry.py --network   # external entries: their plugin.
 python3 scripts/verify-host-load.py   # load every plugin into a real host, in both languages
 ```
 
-`verify-host-load.py` needs `ihub` on PATH (`uv tool install "ihub>=0.1.0"`) and runs in a throwaway
+`verify-host-load.py` needs `ihub` on PATH (`uv tool install "inkandcoin-ihub>=0.1.0"`) and runs in a throwaway
 config root, so it never touches `~/.ihub`. CI runs all three.
 
 ## Panels
