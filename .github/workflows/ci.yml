@@ -13,6 +13,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          # No uv dependencies are installed while the host steps are gated; with caching on, the
+          # post-job cache save fails because the cache path never gets created.
+          enable-cache: false
 
       - name: 插件文案完整性（locales / @key / 代码里的中文）
         run: python3 scripts/verify-i18n.py
