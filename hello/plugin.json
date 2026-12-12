@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "id": "hello",
+  "name": "@name",
+  "icon": "plugin",
+  "description": "@description",
+  "keywords": "hello example sample 示例 样例 入门 教程 rutu jiaocheng",
+  "kind": "third-party",
+  "trust": "full",
+  "version": "0.1.0",
+  "min_ihub": "0.1.0",
+  "enable": {
+    "default": true
+  },
+  "faces": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/hello",
+        "handler": "route_greet",
+        "params": [
+          {
+            "name": "name",
+            "type": "str",
+            "default": "",
+            "help": "@param.name"
+          }
+        ]
+      }
+    ],
+    "cli": {
+      "command": "hello",
+      "help": "@cli.help",
+      "subcommands": [
+        {
+          "name": "greet",
+          "help": "@cli.greet",
+          "params": [
+            {
+              "name": "name",
+              "type": "str",
+              "positional": true,
+              "default": "",
+              "help": "@param.name"
+            }
+          ],
+          "handler": "cli_greet"
+        }
+      ]
+    },
+    "mcp": [
+      {
+        "name": "hello_greet",
+        "description": "@mcp.greet",
+        "handler": "mcp_greet",
+        "params": [
+          {
+            "name": "name",
+            "type": "str",
+            "default": "",
+            "help": "@param.name"
+          }
+        ]
+      }
+    ]
+  },
+  "presentation": {
+    "launcher": true,
+    "panel": "panel/index.html",
+    "tiles": [
+      {
+        "id": "hello.card",
+        "zone": "status",
+        "order": 90,
+        "title": "@tile.title",
+        "href": "/?tool=hello",
+        "stale_after": 3600,
+        "critical": false,
+        "enabled": true,
+        "span": "sm",
+        "page": 1,
+        "source": "hello",
+        "group": "hello",
+        "refresh": 3600,
+        "params": {},
+        "fetch": "fetch_cell"
+      }
+    ]
+  },
+  "config": [
+    {
+      "key": "greeting",
+      "type": "str",
+      "default": "你好",
+      "help": "@config.greeting"
+    }
+  ]
+}

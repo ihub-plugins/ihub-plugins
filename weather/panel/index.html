@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather · Daylight Dial</title>
+<!--
+  The weather & Daylight Dial screen: one self-contained file (inline CSS + JS, no build step).
+  Reads /api/weather (forecast + 24h astronomical daylight dial + cross-timezone companions),
+  /api/weather/config, /api/weather/search, /api/weather/locations and /api/weather/companions.
+-->
+<style>
+  :root {
+    color-scheme: dark light;
+    --bg: #0c0f13; --card: #13181e; --card-2: #171e26; --line: #232c35;
+    --text: #e7ebef; --dim: #92a0ae; --accent: #7cc4ff; --warm: #ffd166;
+    --gold: #f6b24c; --blue: #5fa0f5; --ok: #4ade80; --danger: #e06c62;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f7fa; --card: #ffffff; --card-2: #f8fafc; --line: #e2e7ee;
+      --text: #181d23; --dim: #5c6672; --accent: #0b74c4; --warm: #c97a00;
+      --gold: #d97706; --blue: #2563eb; --ok: #15803d; --danger: #c43d35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "PingFang SC", sans-serif;
+    padding: 20px; -webkit-font-smoothing: antialiased;
+  }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0 4px 0 0; font-weight: 600; letter-spacing: -.01em; }
+  select, button, input {
+    font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px;
+  }
+  button { cursor: pointer; transition: border-color .15s, background .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  input { min-width: 0; }
+  .muted { color: var(--dim); font-size: 12px; }
+  .spacer { flex: 1 1 auto; }
+  .ghost { background: transparent; }
+  .primary { border-color: var(--accent); color: var(--accent); }
+
+  .adder { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+  .adder form { display: flex; gap: 8px; flex-wrap: wrap; }
+  .adder input { flex: 1 1 180px; }
+  .results { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .place { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; }
+  .place .who { min-width: 0; }
+  .place .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .place .rg { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .place .co { margin-left: auto; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .place button { padding: 3px 10px; border-radius: 7px; }
+
+  .saved { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chipset {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 999px; padding: 3px 4px 3px 12px; font-size: 12px;
+  }
+  .chipset.on { border-color: var(--accent); }
+  .chipset button { border: 0; background: transparent; color: var(--dim); padding: 0 6px; line-height: 1; }
+  .chipset button:hover { color: var(--danger); }
+
+  /* Weather Hero */
+  .hero {
+    display: flex; gap: 20px; align-items: center;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px 20px; flex-wrap: wrap;
+  }
+  .hero .now { font-size: 42px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+  .hero .icon { font-size: 42px; line-height: 1; }
+  .hero .info { flex: 1 1 240px; min-width: 0; }
+  .hero-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, max-content)); gap: 8px 24px; margin-top: 8px; }
+  .fact .k { color: var(--dim); font-size: 11.5px; }
+  .fact .v { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+
+  .walk-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card-2);
+  }
+  .walk-pill.golden { background: rgba(246, 178, 76, .16); color: var(--gold); border-color: rgba(246, 178, 76, .38); }
+  .walk-pill.ideal { background: rgba(74, 222, 128, .14); color: var(--ok); border-color: rgba(74, 222, 128, .32); }
+  .walk-pill.hurry { background: rgba(251, 146, 60, .16); color: #fb923c; border-color: rgba(251, 146, 60, .36); }
+  .walk-pill.blue { background: rgba(95, 160, 245, .16); color: var(--blue); border-color: rgba(95, 160, 245, .36); }
+  .walk-pill.indoor, .walk-pill.caution { background: rgba(224, 108, 98, .14); color: var(--danger); border-color: rgba(224, 108, 98, .32); }
+  .walk-pill.night { background: rgba(148, 163, 184, .12); color: var(--dim); }
+
+  /* Daylight Dial Showcase */
+  .dial-card {
+    margin-top: 16px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 16px 18px 18px;
+  }
+  .dial-top {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .dial-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .phase-tag {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--card-2); border: 1px solid var(--line); color: var(--accent);
+  }
+  .sun-meta { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  .dial-stage {
+    position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--line); background: #0a101d;
+  }
+  .dial-svg { display: block; width: 100%; height: auto; user-select: none; cursor: crosshair; }
+  .dial-tip {
+    position: absolute; top: 10px; left: 12px; pointer-events: none;
+    background: rgba(10, 15, 24, .82); color: #eef3f8;
+    border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px;
+    padding: 4px 9px; font-size: 11.5px; font-variant-numeric: tabular-nums;
+    backdrop-filter: blur(6px); opacity: 0; transition: opacity .12s;
+  }
+  .dial-tip.show { opacity: 1; }
+
+  /* Flowing 24h light ribbon */
+  .ribbon-row { margin-top: 10px; }
+  .ribbon-bar {
+    position: relative; height: 14px; border-radius: 999px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+  }
+  .ribbon-shimmer {
+    position: absolute; inset: 0;
+    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.16) 48%, transparent 64%);
+    background-size: 220% 100%; animation: ribbonFlow 9s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ribbonFlow {
+    0% { background-position: 130% 0; }
+    100% { background-position: -130% 0; }
+  }
+  .ribbon-beacon {
+    position: absolute; top: 50%; width: 11px; height: 11px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: #fff9db; border: 1.5px solid rgba(12, 18, 30, .75);
+    box-shadow: 0 0 9px 2px rgba(255, 224, 130, .85);
+  }
+  .ribbon-comp {
+    position: absolute; top: 50%; width: 7px; height: 7px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: #f8fafc; border: 1px solid rgba(15, 23, 42, .8);
+  }
+  .ribbon-axis {
+    display: flex; justify-content: space-between; margin-top: 4px;
+    font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums;
+  }
+
+  /* 4-card astronomical readout */
+  .astro-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px; margin-top: 14px;
+  }
+  .astro-box {
+    background: var(--card-2); border: 1px solid var(--line);
+    border-radius: 11px; padding: 11px 13px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .astro-k { font-size: 11.5px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .astro-v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .astro-sub { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .prog { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .prog > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--accent)); }
+  .moon-row { display: flex; align-items: center; gap: 11px; }
+  .moon-svg { width: 34px; height: 34px; flex: 0 0 auto; }
+
+  /* Companion strip */
+  .comp-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .comp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .comp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+  .comp-card {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 11px;
+  }
+  .comp-orb {
+    width: 28px; height: 28px; border-radius: 50%; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 14px;
+  }
+  .comp-orb.day { background: rgba(251, 191, 36, .16); }
+  .comp-orb.twi { background: rgba(96, 165, 250, .18); }
+  .comp-orb.night { background: rgba(148, 163, 184, .14); }
+  .comp-info { min-width: 0; flex: 1 1 auto; }
+  .comp-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .comp-meta { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .comp-time { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .comp-diff { font-size: 10.5px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  .comp-del { border: 0; background: transparent; color: var(--dim); padding: 2px 5px; font-size: 12px; }
+  .comp-del:hover { color: var(--danger); }
+  .comp-drawer {
+    margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+    border: 1px dashed var(--line); background: var(--card-2);
+  }
+  .comp-drawer form { display: flex; gap: 7px; flex-wrap: wrap; }
+  .comp-drawer input { flex: 1 1 130px; font-size: 13px; }
+  .quick-locs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  .quick-locs button { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; }
+
+  /* Hourly & 7-day */
+  section { margin-top: 22px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  .hour { flex: 0 0 auto; width: 62px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; }
+  .hour .t { color: var(--dim); font-size: 11px; }
+  .hour .i { font-size: 18px; margin: 3px 0; }
+  .hour .v { font-weight: 600; }
+  .hour .p { color: var(--accent); font-size: 11px; }
+  .days { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 8px; }
+  .day {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+    display: grid; grid-template-columns: auto 1fr auto; column-gap: 7px; row-gap: 3px; align-items: center;
+  }
+  .day .d { grid-area: 1 / 1 / 2 / 2; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .day .sun-mm { grid-area: 1 / 2 / 2 / 3; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
+  .day .p { grid-area: 1 / 3 / 2 / 4; text-align: right; color: var(--accent); font-size: 12px; }
+  .day .i { grid-area: 2 / 1 / 3 / 2; font-size: 18px; }
+  .day .x { grid-area: 2 / 2 / 3 / 3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day .t { grid-area: 2 / 3 / 3 / 4; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .day .hi { color: var(--warm); font-weight: 600; }
+  .day .lo { color: var(--dim); }
+  .empty, .error { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .error { border-color: #b4443c; }
+  [hidden] { display: none !important; }
+</style>
+
+<header>
+  <h1 id="title">Weather</h1>
+  <select id="loc" aria-label="location"></select>
+  <button id="reload" type="button">刷新</button>
+  <select id="unit" aria-label="unit" title="°C / °F">
+    <option value="c">°C</option>
+    <option value="f">°F</option>
+  </select>
+  <span class="spacer"></span>
+  <button id="toggle" class="primary" type="button">＋ 添加位置</button>
+  <span class="muted" id="stamp"></span>
+</header>
+
+<div class="adder" id="adder" hidden>
+  <form id="form">
+    <input id="q" type="search" autocomplete="off" placeholder="搜索城市，如 上海 / Tokyo">
+    <button id="go" class="primary" type="submit">搜索</button>
+    <button id="close" class="ghost" type="button" aria-label="close">✕</button>
+  </form>
+  <div class="results" id="results"></div>
+</div>
+
+<div class="saved" id="saved"></div>
+<div id="body"><div class="empty">…</div></div>
+
+<script>
+const STRINGS = {
+  en: {
+    title: 'Weather · Daylight Dial', refresh: 'Refresh', add: '＋ Add place', close: 'Close',
+    searchPlaceholder: 'Search a city, e.g. Shanghai / Tokyo', search: 'Search', searching: 'Searching…',
+    addHere: 'Add', remove: 'Remove {name}',
+    noMatches: 'No place matches “{q}”. Try a shorter name, or add a province or country.',
+    searchFailed: 'Search failed', geocoderDown: 'the place search needs geocoding-api.open-meteo.com',
+    addFailed: 'Could not add that place', removeFailed: 'Could not remove that place',
+    unitFailed: 'Could not save the unit',
+    emptyTitle: 'No place yet', emptyBody: 'Search a city above — one click adds it, and it gets its own daylight ribbon card.',
+    loadFailed: 'Could not load the weather', loadHint: 'api.open-meteo.com unreachable looks exactly like this',
+    noPlugin: 'The weather plugin is not answering',
+    feels: 'Feels like', humidity: 'Humidity', wind: 'Wind', pop: 'Rain',
+    hours: 'Next 24 hours', days: 'Next 7 days', degree: '°',
+    dialTitle: 'Daylight Dial', horizon: 'Horizon 0°', noon: 'Noon',
+    sunrise: 'Sunrise', sunset: 'Sunset',
+    sunsetIn: 'Sunset in {t}', sunriseIn: 'Sunrise in {t}',
+    daylightTotal: 'Daylight {total} · {pct}% elapsed',
+    goldenHour: 'Golden Hour', blueHour: 'Blue Hour', lunarPhase: 'Lunar Phase',
+    am: 'AM', pm: 'PM', illum: '{pct}% lit · Day {age}',
+    altAz: 'Alt {alt}° · Az {az}° ({dir})',
+    companionsTitle: 'Cross-timezone Companions',
+    addComp: '＋ Overlay Companion', compHint: 'Pin 1–2 remote friends or family to see their day/night alongside yours.',
+    compLabelPh: 'Nickname (optional, e.g. Mom / Alex)',
+    compCityPh: 'Search city, e.g. London / San Francisco',
+    compQuick: 'Or pin saved:', awake: 'Awake', resting: 'Night',
+    phaseNames: {
+      night: 'Night', twilight_am: 'Dawn twilight', blue_am: 'Morning blue hour',
+      golden_am: 'Morning golden hour', daylight: 'Daylight', golden_pm: 'Golden hour',
+      blue_pm: 'Blue hour', twilight_pm: 'Dusk twilight',
+    },
+  },
+  'zh-CN': {
+    title: '天气 · 日晷光仪', refresh: '刷新', add: '＋ 添加位置', close: '收起',
+    searchPlaceholder: '搜索城市，如 上海 / Tokyo', search: '搜索', searching: '搜索中…',
+    addHere: '添加', remove: '删除 {name}',
+    noMatches: '没有找到「{q}」。换个更短的地名，或加上省/国家再试。',
+    searchFailed: '搜索失败', geocoderDown: '地点搜索需要访问 geocoding-api.open-meteo.com',
+    addFailed: '没能添加这个地点', removeFailed: '没能删除这个地点',
+    unitFailed: '没能保存单位',
+    emptyTitle: '还没有地点', emptyBody: '在上面搜一个城市，点一下就加上，它还会变成一张流动自然光带墙卡。',
+    loadFailed: '读取天气失败', loadHint: 'api.open-meteo.com 不可达时也会这样',
+    noPlugin: '天气插件没有响应',
+    feels: '体感', humidity: '湿度', wind: '风', pop: '降水',
+    hours: '未来 24 小时', days: '未来 7 天', degree: '°',
+    dialTitle: '日晷与自然光仪', horizon: '地平线 0°', noon: '正午',
+    sunrise: '日出', sunset: '日落',
+    sunsetIn: '距日落 {t}', sunriseIn: '距日出 {t}',
+    daylightTotal: '全天日照 {total} · 已过 {pct}%',
+    goldenHour: '黄金时刻', blueHour: '蓝调时刻', lunarPhase: '月相仪',
+    am: '晨', pm: '暮', illum: '月面 {pct}% · 月龄 {age} 天',
+    altAz: '高度角 {alt}° · 方位 {az}° ({dir})',
+    companionsTitle: '跨时区亲友昼夜叠加',
+    addComp: '＋ 叠加伙伴时区', compHint: '可叠加 1–2 位远方亲友或跨时区伙伴，同屏看清彼此的昼夜状态。',
+    compLabelPh: '备注名（可选，如 爸妈 / Alex）',
+    compCityPh: '搜索城市，如 London / 旧金山',
+    compQuick: '快速叠加已保存地点：', awake: '白天/清醒', resting: '夜间休息',
+    phaseNames: {
+      night: '深夜', twilight_am: '拂晓微光', blue_am: '晨间蓝调',
+      golden_am: '晨间黄金时刻', daylight: '自然日照', golden_pm: '黄金时刻',
+      blue_pm: '蓝调时刻', twilight_pm: '暮色微光',
+    },
+  },
+};
+
+let lang = 'en';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const t = (key, vars = {}) => {
+  const table = STRINGS[lang] || STRINGS.en;
+  const val = table[key] ?? STRINGS.en[key] ?? key;
+  if (typeof val !== 'string') return val;
+  return val.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
+};
+
+let config = null;
+let currentId = '';
+let lastData = null;
+let busy = '';
+let loadSeq = 0;
+let compDrawerOpen = false;
+
+function fmtDur(min) {
+  const m = Math.max(0, Math.round(min || 0));
+  const h = Math.floor(m / 60), r = m % 60;
+  if (h && r) return `${h}h ${String(r).padStart(2, '0')}m`;
+  if (h) return `${h}h`;
+  return `${r}m`;
+}
+
+function compassDir(az) {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round((((az || 0) % 360) / 45)) % 8];
+}
+
+function pctMin(m) {
+  return Math.max(0, Math.min(100, (m / 1440) * 100)).toFixed(2) + '%';
+}
+
+function lightGradient(b) {
+  const ba = b.blue_am_start_min ?? 320;
+  const sr = b.sunrise_min ?? 380;
+  const ga = b.golden_am_end_min ?? 430;
+  const gp = b.golden_pm_start_min ?? 1020;
+  const ss = b.sunset_min ?? 1080;
+  const bp = b.blue_pm_end_min ?? 1130;
+  const mid = (ga + gp) / 2;
+  return `linear-gradient(90deg,
+    #0b1124 0%,
+    #0f1b38 ${pctMin(Math.max(0, ba - 35))},
+    #265394 ${pctMin(ba)},
+    #ea7b47 ${pctMin(sr)},
+    #f8c468 ${pctMin(ga)},
+    #78c8f5 ${pctMin(ga + (mid - ga) * 0.45)},
+    #bae6fd ${pctMin(mid)},
+    #78c8f5 ${pctMin(gp - (gp - mid) * 0.45)},
+    #f7b955 ${pctMin(gp)},
+    #e6653d ${pctMin(ss)},
+    #285292 ${pctMin(bp)},
+    #0f1b38 ${pctMin(Math.min(1440, bp + 40))},
+    #0b1124 100%)`;
+}
+
+/** Draw an accurate SVG moon disc for phase fraction 0..1 (0=new, 0.5=full). */
+function moonDiscSvg(fraction) {
+  const f = ((fraction || 0) % 1 + 1) % 1;
+  const r = 15, cx = 17, cy = 17;
+  // Determine lit semicircle and terminator ellipse rx
+  const waxing = f < 0.5;
+  const phaseAngle = f * 2 * Math.PI;
+  const rx = Math.abs(Math.cos(phaseAngle)) * r;
+  const sweepOuter = waxing ? 1 : 0;
+  const sweepInner = (f < 0.25 || (f >= 0.5 && f < 0.75)) ? (waxing ? 0 : 1) : (waxing ? 1 : 0);
+  const litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 ${sweepOuter} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepInner} ${cx} ${cy - r} Z`;
+  return `<svg class="moon-svg" viewBox="0 0 34 34" aria-hidden="true">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#1a2232" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+    ${f > 0.02 && f < 0.98 ? `<path d="${litPath}" fill="#f6e7b8"/>` : ''}
+  </svg>`;
+}
+
+/** Build the 24-hour astronomical solar altitude SVG dial. */
+function buildDialSvg(dial, companions) {
+  const W = 720, H = 216;
+  const padL = 12, padR = 12, padT = 18, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const curve = dial.curve || [];
+  const alts = curve.map((p) => p.alt);
+  const maxAlt = Math.max(24, ...(alts.length ? alts : [45])) + 8;
+  const minAlt = Math.min(-24, ...(alts.length ? alts : [-45])) - 6;
+  const span = maxAlt - minAlt || 1;
+
+  const xOf = (m) => padL + (m / 1440) * plotW;
+  const yOf = (a) => padT + ((maxAlt - a) / span) * plotH;
+  const y0 = yOf(0);
+  const yGold = yOf(6);
+  const yBlue = yOf(-6);
+
+  const b = dial.bands || {};
+  const bandRect = (m1, m2, fill) => {
+    if (m1 == null || m2 == null || m2 <= m1) return '';
+    const x1 = xOf(m1), x2 = xOf(m2);
+    return `<rect x="${x1.toFixed(1)}" y="${padT}" width="${(x2 - x1).toFixed(1)}" height="${plotH}" fill="${fill}"/>`;
+  };
+
+  const pts = curve.map((p) => [xOf(p.m), yOf(p.alt)]);
+  const lineD = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const areaD = pts.length
+    ? `${lineD} L ${pts[pts.length - 1][0].toFixed(1)} ${y0.toFixed(1)} L ${pts[0][0].toFixed(1)} ${y0.toFixed(1)} Z`
+    : '';
+
+  const nowX = xOf(dial.now_min || 0);
+  const nowY = yOf(dial.sun.altitude || 0);
+  const isDay = (dial.sun.altitude || 0) >= -0.833;
+
+  // Time axis ticks every 3h
+  let ticks = '';
+  for (let h = 0; h <= 24; h += 3) {
+    const x = xOf(h * 60);
+    ticks += `<line x1="${x.toFixed(1)}" y1="${H - padB}" x2="${x.toFixed(1)}" y2="${H - padB + 4}" stroke="rgba(255,255,255,.18)"/>
+      <text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}"
+            fill="#8ea0b5" font-size="10" font-family="system-ui,sans-serif">${String(h).padStart(2, '0')}:00</text>`;
+  }
+
+  // Event markers (sunrise / noon / sunset)
+  let marks = '';
+  if (b.sunrise_min != null) {
+    const sx = xOf(b.sunrise_min);
+    marks += `<circle cx="${sx.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.2" fill="#fb923c"/>
+      <text x="${sx.toFixed(1)}" y="${(y0 - 8).toFixed(1)}" text-anchor="middle" fill="#fdba74" font-size="10.5">↑ ${esc(b.sunrise)}</text>`;
+  }
+  if (b.sunset_min != null) {
+    const ex = xOf(b.sunset_min);
+    marks += `<circle cx="${ex.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.2" fill="#f97316"/>
+      <text x="${ex.toFixed(1)}" y="${(y0 - 8).toFixed(1)}" text-anchor="middle" fill="#fdba74" font-size="10.5">↓ ${esc(b.sunset)}</text>`;
+  }
+  if (dial.sun.noon_min != null && dial.sun.peak_altitude > 0) {
+    const nx = xOf(dial.sun.noon_min), ny = yOf(dial.sun.peak_altitude);
+    marks += `<text x="${nx.toFixed(1)}" y="${Math.max(padT + 10, ny - 7).toFixed(1)}" text-anchor="middle"
+      fill="#bae6fd" font-size="10">${esc(t('noon'))} ${esc(dial.sun.noon)} · ${dial.sun.peak_altitude}°</text>`;
+  }
+
+  // Companion markers along the top-right / horizon orbit
+  let compSvg = '';
+  (companions || []).forEach((c, idx) => {
+    const cx = xOf(c.now_min || 0);
+    const cy = yOf(c.altitude || 0);
+    const col = idx === 0 ? '#a78bfa' : '#34d399';
+    compSvg += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${H - padB}" stroke="${col}" stroke-opacity=".28" stroke-dasharray="2 3"/>
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${col}" stroke="#0b1120" stroke-width="1.4"/>
+      <text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="10" font-weight="600">${esc(c.label)} ${esc(c.local_time)}</text>`;
+  });
+
+  return `<svg class="dial-svg" id="dialSvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity=".42"/>
+        <stop offset="72%" stop-color="#fbbf24" stop-opacity=".24"/>
+        <stop offset="100%" stop-color="#f97316" stop-opacity=".08"/>
+      </linearGradient>
+      <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1e3a8a" stop-opacity=".26"/>
+        <stop offset="100%" stop-color="#090d18" stop-opacity=".6"/>
+      </linearGradient>
+      <clipPath id="aboveH"><rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0, y0 - padT).toFixed(1)}"/></clipPath>
+      <clipPath id="belowH"><rect x="${padL}" y="${y0.toFixed(1)}" width="${plotW}" height="${Math.max(0, H - padB - y0).toFixed(1)}"/></clipPath>
+      <filter id="sunGlow" x="-80%" y="-80%" width="260%" height="260%">
+        <feGaussianBlur stdDeviation="4" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Background vertical twilight bands -->
+    <rect x="0" y="0" width="${W}" height="${H}" fill="#0a101d"/>
+    ${bandRect(b.blue_am_start_min, b.sunrise_min, 'rgba(59,130,246,.16)')}
+    ${bandRect(b.sunrise_min, b.golden_am_end_min, 'rgba(245,158,11,.18)')}
+    ${bandRect(b.golden_am_end_min, b.golden_pm_start_min, 'rgba(56,189,248,.07)')}
+    ${bandRect(b.golden_pm_start_min, b.sunset_min, 'rgba(245,158,11,.18)')}
+    ${bandRect(b.sunset_min, b.blue_pm_end_min, 'rgba(59,130,246,.16)')}
+
+    <!-- Altitude reference lines (+6° golden, 0° horizon, -6° blue) -->
+    <line x1="${padL}" y1="${yGold.toFixed(1)}" x2="${W - padR}" y2="${yGold.toFixed(1)}" stroke="rgba(251,191,36,.16)" stroke-dasharray="3 4"/>
+    <line x1="${padL}" y1="${yBlue.toFixed(1)}" x2="${W - padR}" y2="${yBlue.toFixed(1)}" stroke="rgba(96,165,250,.18)" stroke-dasharray="3 4"/>
+    <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="rgba(255,255,255,.32)" stroke-width="1"/>
+    <text x="${W - padR - 4}" y="${(y0 - 4).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,.45)" font-size="9.5">${esc(t('horizon'))}</text>
+
+    <!-- Solar curve fills & strokes -->
+    <path d="${areaD}" fill="url(#skyDay)" clip-path="url(#aboveH)"/>
+    <path d="${areaD}" fill="url(#skyNight)" clip-path="url(#belowH)"/>
+    <path d="${lineD}" fill="none" stroke="#fcd34d" stroke-width="2.2" clip-path="url(#aboveH)"/>
+    <path d="${lineD}" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-opacity=".75" clip-path="url(#belowH)"/>
+
+    <!-- Companion overlays -->
+    ${compSvg}
+
+    <!-- Sunrise / Noon / Sunset labels -->
+    ${marks}
+
+    <!-- Live NOW drop line & glowing beacon -->
+    <line x1="${nowX.toFixed(1)}" y1="${padT}" x2="${nowX.toFixed(1)}" y2="${H - padB}" stroke="${isDay ? 'rgba(253,224,71,.38)' : 'rgba(147,197,253,.35)'}" stroke-width="1"/>
+    <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6" fill="${isDay ? '#fef08a' : '#dbeafe'}" stroke="#0b1120" stroke-width="1.8" filter="url(#sunGlow)"/>
+
+    <!-- Interactive hover crosshair -->
+    <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="rgba(255,255,255,.45)" stroke-dasharray="2 2" visibility="hidden"/>
+    <circle id="hoverDot" cx="0" cy="0" r="4" fill="#ffffff" stroke="#0b1120" stroke-width="1.5" visibility="hidden"/>
+
+    <!-- Axis -->
+    ${ticks}
+  </svg>`;
+}
+
+function wireDialHover(dial) {
+  const svg = $('dialSvg');
+  const tip = $('dialTip');
+  const hLine = $('hoverLine');
+  const hDot = $('hoverDot');
+  if (!svg || !tip || !hLine || !hDot) return;
+  const curve = dial.curve || [];
+  if (curve.length < 2) return;
+  const W = 720, H = 216, padL = 12, padR = 12, padT = 18, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const alts = curve.map((p) => p.alt);
+  const maxAlt = Math.max(24, ...alts) + 8;
+  const minAlt = Math.min(-24, ...alts) - 6;
+  const span = maxAlt - minAlt || 1;
+  const noonMin = dial.sun.noon_min || 720;
+
+  const phaseFor = (alt, m) => {
+    const isAm = m <= noonMin;
+    if (alt < -12) return 'night';
+    if (alt < -6) return isAm ? 'twilight_am' : 'twilight_pm';
+    if (alt < -0.833) return isAm ? 'blue_am' : 'blue_pm';
+    if (alt < 6) return isAm ? 'golden_am' : 'golden_pm';
+    return 'daylight';
+  };
+
+  svg.addEventListener('pointermove', (e) => {
+    const rect = svg.getBoundingClientRect();
+    const xSvg = ((e.clientX - rect.left) / rect.width) * W;
+    const clampedX = Math.max(padL, Math.min(W - padR, xSvg));
+    const minute = Math.round(((clampedX - padL) / plotW) * 1440);
+    // Interpolate altitude on 30-min curve
+    const idx = Math.min(curve.length - 2, Math.max(0, Math.floor(minute / 30)));
+    const p0 = curve[idx], p1 = curve[idx + 1];
+    const frac = p1.m !== p0.m ? (minute - p0.m) / (p1.m - p0.m) : 0;
+    const alt = p0.alt + frac * (p1.alt - p0.alt);
+    const ySvg = padT + ((maxAlt - alt) / span) * plotH;
+
+    hLine.setAttribute('x1', clampedX.toFixed(1));
+    hLine.setAttribute('x2', clampedX.toFixed(1));
+    hLine.setAttribute('visibility', 'visible');
+    hDot.setAttribute('cx', clampedX.toFixed(1));
+    hDot.setAttribute('cy', ySvg.toFixed(1));
+    hDot.setAttribute('visibility', 'visible');
+
+    const hh = String(Math.floor(minute / 60) % 24).padStart(2, '0');
+    const mm = String(minute % 60).padStart(2, '0');
+    const ph = phaseFor(alt, minute);
+    const phText = (t('phaseNames') || {})[ph] || ph;
+    tip.textContent = `${hh}:${mm} · ${alt >= 0 ? '+' : ''}${alt.toFixed(1)}° · ${phText}`;
+    tip.classList.add('show');
+  });
+
+  svg.addEventListener('pointerleave', () => {
+    hLine.setAttribute('visibility', 'hidden');
+    hDot.setAttribute('visibility', 'hidden');
+    tip.classList.remove('show');
+  });
+}
+
+function errorBox(message, hint) {
+  return `<div class="error">${esc(message)}${hint ? `<div class="muted">${esc(hint)}</div>` : ''}</div>`;
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.ok === false) {
+    const error = new Error(body.error || `HTTP ${res.status}`);
+    error.hint = body.hint || '';
+    throw error;
+  }
+  return body;
+}
+
+const postJSON = (url, payload, method = 'POST') => api(url, {
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+});
+
+function paint() {
+  document.documentElement.lang = lang;
+  $('title').textContent = t('title');
+  $('reload').textContent = t('refresh');
+  $('toggle').textContent = t('add');
+  $('close').textContent = '✕';
+  $('close').setAttribute('aria-label', t('close'));
+  $('q').placeholder = t('searchPlaceholder');
+  $('go').textContent = t('search');
+  if (config) paintPlaces();
+  if (lastData) render(lastData);
+  if (!$('adder').hidden) $('q').focus();
+}
+
+function paintPlaces() {
+  const locs = config.locations || [];
+  $('loc').innerHTML = locs.map((l) =>
+    `<option value="${esc(l.id)}"${l.id === currentId ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  $('loc').hidden = !locs.length;
+  $('unit').value = config.unit || 'c';
+  $('saved').innerHTML = locs.map((l) => `
+    <span class="chipset${l.id === currentId ? ' on' : ''}">
+      <button class="ghost" type="button" data-pick="${esc(l.id)}" style="color:inherit;padding:0">${esc(l.name)}</button>
+      <button type="button" data-drop="${esc(l.id)}" title="${esc(t('remove', { name: l.name }))}"
+              aria-label="${esc(t('remove', { name: l.name }))}">✕</button>
+    </span>`).join('');
+}
+
+function renderDial(data) {
+  const dial = data.daylight;
+  if (!dial) return '';
+  const b = dial.bands || {};
+  const dl = dial.daylight || {};
+  const moon = dial.moon || {};
+  const sun = dial.sun || {};
+  const comps = data.companions || [];
+
+  const countdownTitle = dl.next_event === 'sunset'
+    ? t('sunsetIn', { t: fmtDur(dl.next_event_in_min) })
+    : t('sunriseIn', { t: fmtDur(dl.next_event_in_min) });
+  const pctDone = Math.round((dl.progress || 0) * 100);
+
+  const goldAm = b.sunrise && b.golden_am_end ? `${b.sunrise}–${b.golden_am_end}` : '—';
+  const goldPm = b.golden_pm_start && b.sunset ? `${b.golden_pm_start}–${b.sunset}` : '—';
+  const blueAm = b.blue_am_start && b.sunrise ? `${b.blue_am_start}–${b.sunrise}` : '—';
+  const bluePm = b.sunset && b.blue_pm_end ? `${b.sunset}–${b.blue_pm_end}` : '—';
+
+  // Quick-pin buttons for other saved locations not yet in companions
+  const otherLocs = ((config && config.locations) || []).filter(
+    (l) => l.id !== currentId && !comps.some((c) => c.name === l.name)
+  );
+
+  const compCards = comps.length
+    ? `<div class="comp-list">${comps.map((c, idx) => {
+        const orbCls = c.phase === 'daylight' || c.phase === 'golden_am' || c.phase === 'golden_pm'
+          ? 'day' : (c.phase === 'blue_am' || c.phase === 'blue_pm' ? 'twi' : 'night');
+        const orbIcon = orbCls === 'day' ? '☀️' : (orbCls === 'twi' ? '🌆' : '🌙');
+        const diffStr = c.diff_hours === 0 ? '±0h' : `${c.diff_hours > 0 ? '+' : ''}${c.diff_hours}h`;
+        const dotColor = idx === 0 ? '#a78bfa' : '#34d399';
+        return `<div class="comp-card">
+          <div class="comp-orb ${orbCls}" style="box-shadow:0 0 0 1.5px ${dotColor}">${orbIcon}</div>
+          <div class="comp-info">
+            <div class="comp-name">${esc(c.label)}${c.label !== c.name ? ` <span class="muted">· ${esc(c.name)}</span>` : ''}</div>
+            <div class="comp-meta">${esc(c.phase_text)} · ${c.altitude >= 0 ? '+' : ''}${c.altitude}° · ${esc(c.awake ? t('awake') : t('resting'))}</div>
+          </div>
+          <div>
+            <div class="comp-time">${esc(c.local_time)}</div>
+            <div class="comp-diff">${esc(diffStr)}</div>
+          </div>
+          <button class="comp-del" type="button" data-drop-comp="${esc(c.id)}" title="${esc(t('remove', { name: c.label }))}">✕</button>
+        </div>`;
+      }).join('')}</div>`
+    : `<div class="muted">${esc(t('compHint'))}</div>`;
+
+  const compRibbonDots = comps.map((c, idx) =>
+    `<span class="ribbon-comp" title="${esc(c.label)} ${esc(c.local_time)}" style="left:${pctMin(c.now_min)};background:${idx === 0 ? '#c4b5fd' : '#6ee7b7'}"></span>`
+  ).join('');
+
+  return `<div class="dial-card">
+    <div class="dial-top">
+      <div class="dial-title">☀ ${esc(t('dialTitle'))}</div>
+      <span class="phase-tag">${esc(sun.phase_text || '')}</span>
+      <span class="sun-meta">${esc(dial.local_time)} · ${esc(t('altAz', {
+        alt: (sun.altitude >= 0 ? '+' : '') + sun.altitude,
+        az: sun.azimuth,
+        dir: compassDir(sun.azimuth),
+      }))}</span>
+      <span class="spacer"></span>
+      <button id="compToggle" class="ghost" type="button" style="font-size:12px;padding:3px 9px">${esc(t('addComp'))} (${comps.length}/2)</button>
+    </div>
+
+    <div class="dial-stage">
+      ${buildDialSvg(dial, comps)}
+      <div class="dial-tip" id="dialTip"></div>
+    </div>
+
+    <div class="ribbon-row">
+      <div class="ribbon-bar" style="background:${lightGradient(b)}">
+        <div class="ribbon-shimmer"></div>
+        ${compRibbonDots}
+        <span class="ribbon-beacon" style="left:${pctMin(dial.now_min)}"></span>
+      </div>
+      <div class="ribbon-axis">
+        <span>00:00</span>
+        <span>${esc(t('sunrise'))} ${esc(b.sunrise || '—')}</span>
+        <span>${esc(t('noon'))} ${esc(sun.noon || '—')}</span>
+        <span>${esc(t('sunset'))} ${esc(b.sunset || '—')}</span>
+        <span>24:00</span>
+      </div>
+    </div>
+
+    <div class="astro-grid">
+      <div class="astro-box">
+        <div class="astro-k">⏳ ${esc(dl.next_event === 'sunset' ? t('sunset') : t('sunrise'))}</div>
+        <div class="astro-v">${esc(countdownTitle)}</div>
+        <div class="astro-sub">${esc(t('daylightTotal', { total: fmtDur(dl.total_min), pct: pctDone }))}</div>
+        <div class="prog"><i style="width:${pctDone}%"></i></div>
+      </div>
+      <div class="astro-box">
+        <div class="astro-k">🌅 ${esc(t('goldenHour'))}</div>
+        <div class="astro-v" style="color:var(--gold)">${esc(goldPm)}</div>
+        <div class="astro-sub">${esc(t('am'))} ${esc(goldAm)} · ${esc(t('pm'))} ${esc(goldPm)}</div>
+      </div>
+      <div class="astro-box">
+        <div class="astro-k">🌆 ${esc(t('blueHour'))}</div>
+        <div class="astro-v" style="color:var(--blue)">${esc(bluePm)}</div>
+        <div class="astro-sub">${esc(t('am'))} ${esc(blueAm)} · ${esc(t('pm'))} ${esc(bluePm)}</div>
+      </div>
+      <div class="astro-box">
+        <div class="astro-k">${esc(moon.icon || '🌙')} ${esc(t('lunarPhase'))}</div>
+        <div class="moon-row">
+          ${moonDiscSvg(moon.fraction)}
+          <div>
+            <div class="astro-v" style="font-size:15px">${esc(moon.phase_text || '')}</div>
+            <div class="astro-sub">${esc(t('illum', { pct: moon.illumination ?? 0, age: moon.age_days ?? 0 }))}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="comp-section">
+      <div class="comp-head">
+        <span class="muted" style="font-weight:600">${esc(t('companionsTitle'))}</span>
+      </div>
+      ${compCards}
+      <div class="comp-drawer" id="compDrawer" ${compDrawerOpen ? '' : 'hidden'}>
+        <form id="compForm">
+          <input id="compLabel" type="text" maxlength="24" placeholder="${esc(t('compLabelPh'))}">
+          <input id="compQ" type="search" autocomplete="off" placeholder="${esc(t('compCityPh'))}">
+          <button id="compGo" class="primary" type="submit">${esc(t('search'))}</button>
+        </form>
+        ${otherLocs.length ? `<div class="quick-locs"><span class="muted">${esc(t('compQuick'))}</span>${otherLocs.map((l) =>
+          `<button type="button" data-quick-comp="${esc(l.id)}">＋ ${esc(l.name)}</button>`
+        ).join('')}</div>` : ''}
+        <div class="results" id="compResults"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function render(data) {
+  lastData = data;
+  const now = data.now;
+  const unit = data.unit;
+  const today = data.days[0] || {};
+  const walk = (data.daylight && data.daylight.walk) || {};
+
+  const hours = data.hours.slice(0, 24).map((h) => `
+    <div class="hour">
+      <div class="t">${esc(h.t.slice(11, 16))}</div>
+      <div class="i">${esc(h.icon)}</div>
+      <div class="v">${Math.round(h.temp)}${esc(t('degree'))}</div>
+      <div class="p">${h.pop ?? '—'}%</div>
+    </div>`).join('');
+
+  const days = data.days.map((d) => {
+    const sr = d.sunrise ? String(d.sunrise).slice(11, 16) : '';
+    const ss = d.sunset ? String(d.sunset).slice(11, 16) : '';
+    return `<div class="day">
+      <span class="d">${esc(d.date.slice(5))}</span>
+      <span class="sun-mm">${sr && ss ? `${esc(sr)}–${esc(ss)}` : ''}</span>
+      <span class="p">${d.pop ?? '—'}%</span>
+      <span class="i">${esc(d.icon)}</span>
+      <span class="x">${esc(d.text)}</span>
+      <span class="t"><span class="hi">${Math.round(d.hi)}${esc(t('degree'))}</span> <span class="lo">${Math.round(d.lo)}${esc(t('degree'))}</span></span>
+    </div>`;
+  }).join('');
+
+  $('body').innerHTML = `
+    <div class="hero">
+      <div class="icon">${esc(now.icon)}</div>
+      <div class="now">${Math.round(now.temp)}<span class="muted">${esc(unit)}</span></div>
+      <div class="info">
+        <div class="hero-head">
+          <div style="font-size:15px">${esc(now.text)} · ${esc(data.location.name)}</div>
+          ${walk.text ? `<span class="walk-pill ${esc(walk.level || '')}">${esc(walk.text)}</span>` : ''}
+        </div>
+        <div class="facts">
+          <div class="fact"><div class="k">${esc(t('feels'))}</div><div class="v">${Math.round(now.apparent)}${esc(unit)}</div></div>
+          <div class="fact"><div class="k">${esc(t('humidity'))}</div><div class="v">${esc(now.humidity)}%</div></div>
+          <div class="fact"><div class="k">${esc(t('wind'))}</div><div class="v">${esc(now.wind)} km/h</div></div>
+          <div class="fact"><div class="k">${esc(t('pop'))}</div><div class="v">${today.pop ?? '—'}%</div></div>
+        </div>
+      </div>
+    </div>
+    ${renderDial(data)}
+    <section><h2>${esc(t('hours'))}</h2><div class="strip">${hours}</div></section>
+    <section><h2>${esc(t('days'))}</h2><div class="days">${days}</div></section>`;
+
+  $('stamp').textContent = now.time.replace('T', ' ');
+  if (data.daylight) wireDialHover(data.daylight);
+  wireCompanionUI();
+}
+
+function wireCompanionUI() {
+  const toggle = $('compToggle');
+  const drawer = $('compDrawer');
+  if (toggle && drawer) {
+    toggle.addEventListener('click', () => {
+      compDrawerOpen = !compDrawerOpen;
+      drawer.hidden = !compDrawerOpen;
+      if (compDrawerOpen && $('compQ')) $('compQ').focus();
+    });
+  }
+  const form = $('compForm');
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = ($('compQ').value || '').trim();
+      if (!q) return;
+      $('compGo').disabled = true;
+      $('compGo').textContent = t('searching');
+      $('compResults').innerHTML = '';
+      try {
+        const body = await api(`/api/weather/search?q=${encodeURIComponent(q)}`);
+        const results = body.results || [];
+        $('compResults').innerHTML = results.length
+          ? results.slice(0, 5).map((r, i) => `
+              <div class="place">
+                <div class="who"><div class="nm">${esc(r.name)}</div><div class="rg">${esc(r.region)}${r.tz ? ` · ${esc(r.tz)}` : ''}</div></div>
+                <div class="co">${esc(r.lat)}, ${esc(r.lon)}</div>
+                <button class="primary" type="button" data-add-comp="${i}">${esc(t('addHere'))}</button>
+              </div>`).join('')
+          : `<div class="muted">${esc(t('noMatches', { q }))}</div>`;
+        $('compResults')._results = results;
+      } catch (err) {
+        $('compResults').innerHTML = errorBox(err.message || t('searchFailed'), err.hint || t('geocoderDown'));
+      } finally {
+        $('compGo').disabled = false;
+        $('compGo').textContent = t('search');
+      }
+    });
+  }
+  const compResults = $('compResults');
+  if (compResults) {
+    compResults.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-add-comp]');
+      if (!btn) return;
+      const r = (compResults._results || [])[Number(btn.dataset.addComp)];
+      if (!r) return;
+      const label = ($('compLabel').value || '').trim() || r.name;
+      await addCompanion({ name: r.name, label, lat: r.lat, lon: r.lon, tz: r.tz || '' });
+    });
+  }
+  $('body').querySelectorAll('button[data-quick-comp]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const loc = ((config && config.locations) || []).find((l) => l.id === btn.dataset.quickComp);
+      if (!loc) return;
+      const label = ($('compLabel') && $('compLabel').value.trim()) || loc.name;
+      await addCompanion({ name: loc.name, label, lat: loc.lat, lon: loc.lon, tz: loc.tz || '' });
+    });
+  });
+  $('body').querySelectorAll('button[data-drop-comp]').forEach((btn) => {
+    btn.addEventListener('click', () => removeCompanion(btn.dataset.dropComp));
+  });
+}
+
+async function addCompanion(payload) {
+  if (busy) return;
+  busy = 'comp-add';
+  try {
+    const body = await postJSON('/api/weather/companions', payload);
+    config = body.config;
+    compDrawerOpen = false;
+    await load();
+  } catch (e) {
+    if ($('compResults')) $('compResults').innerHTML = errorBox(e.message || t('addFailed'), e.hint || '');
+  } finally {
+    busy = '';
+  }
+}
+
+async function removeCompanion(id) {
+  if (busy) return;
+  busy = 'comp-drop';
+  try {
+    const body = await api(`/api/weather/companions?companion=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    config = body.config;
+    await load();
+  } catch (e) {
+    $('stamp').textContent = e.message || t('removeFailed');
+  } finally {
+    busy = '';
+  }
+}
+
+async function load() {
+  const locs = (config && config.locations) || [];
+  if (!locs.length) {
+    lastData = null;
+    $('body').innerHTML = `<div class="empty"><strong>${esc(t('emptyTitle'))}</strong>
+      <div class="muted">${esc(t('emptyBody'))}</div></div>`;
+    return;
+  }
+  if (!locs.some((l) => l.id === currentId)) currentId = locs[0].id;
+  paintPlaces();
+  const seq = ++loadSeq;
+  try {
+    const data = await api(`/api/weather?location=${encodeURIComponent(currentId)}`);
+    if (seq === loadSeq) render(data);
+  } catch (e) {
+    if (seq === loadSeq) $('body').innerHTML = errorBox(e.message || t('loadFailed'), e.hint || t('loadHint'));
+  }
+}
+
+async function reloadConfig() {
+  try {
+    config = (await api('/api/weather/config')).config;
+  } catch (e) {
+    $('body').innerHTML = errorBox(e.message || t('noPlugin'));
+    return;
+  }
+  paintPlaces();
+}
+
+async function searchNow() {
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('go').disabled = true;
+  $('go').textContent = t('searching');
+  $('results').innerHTML = '';
+  try {
+    const body = await api(`/api/weather/search?q=${encodeURIComponent(q)}`);
+    const results = body.results || [];
+    $('results').innerHTML = results.length
+      ? results.map((r, i) => `
+          <div class="place">
+            <div class="who"><div class="nm">${esc(r.name)}</div><div class="rg">${esc(r.region)}</div></div>
+            <div class="co">${esc(r.lat)}, ${esc(r.lon)}</div>
+            <button class="primary" type="button" data-add="${i}">${esc(t('addHere'))}</button>
+          </div>`).join('')
+      : `<div class="muted">${esc(t('noMatches', { q }))}</div>`;
+    $('results')._results = results;
+  } catch (e) {
+    $('results').innerHTML = errorBox(e.message || t('searchFailed'), e.hint || t('geocoderDown'));
+  } finally {
+    $('go').disabled = false;
+    $('go').textContent = t('search');
+  }
+}
+
+async function addPlace(result) {
+  if (busy) return;
+  busy = 'add';
+  try {
+    const body = await postJSON('/api/weather/locations',
+      { name: result.name, lat: result.lat, lon: result.lon });
+    config = body.config;
+    currentId = (body.location || {}).id || currentId;
+    $('results').innerHTML = '';
+    $('adder').hidden = true;
+    $('q').value = '';
+    paintPlaces();
+    await load();
+  } catch (e) {
+    $('results').innerHTML = errorBox(e.message || t('addFailed'), e.hint || '');
+  } finally {
+    busy = '';
+  }
+}
+
+async function removePlace(id) {
+  if (busy) return;
+  busy = 'drop';
+  try {
+    const body = await api(`/api/weather/locations?location=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    config = body.config;
+    if (currentId === id) currentId = (config.locations[0] || {}).id || '';
+    paintPlaces();
+    await load();
+  } catch (e) {
+    $('body').innerHTML = errorBox(e.message || t('removeFailed'), e.hint || '');
+  } finally {
+    busy = '';
+  }
+}
+
+async function setUnit(unit) {
+  try {
+    const body = await postJSON('/api/weather/config', { unit });
+    config = body.config;
+    paintPlaces();
+    await load();
+  } catch (e) {
+    $('stamp').textContent = `${t('unitFailed')}: ${e.message}`;
+  }
+}
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); searchNow(); });
+$('toggle').addEventListener('click', () => {
+  $('adder').hidden = !$('adder').hidden;
+  if (!$('adder').hidden) $('q').focus();
+});
+$('close').addEventListener('click', () => { $('adder').hidden = true; });
+$('loc').addEventListener('change', () => { currentId = $('loc').value; paintPlaces(); load(); });
+$('reload').addEventListener('click', load);
+$('unit').addEventListener('change', () => setUnit($('unit').value));
+$('results').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-add]');
+  if (!button) return;
+  const result = ($('results')._results || [])[Number(button.dataset.add)];
+  if (result) addPlace(result);
+});
+$('saved').addEventListener('click', (e) => {
+  const drop = e.target.closest('button[data-drop]');
+  if (drop) { removePlace(drop.dataset.drop); return; }
+  const pick = e.target.closest('button[data-pick]');
+  if (pick) { currentId = pick.dataset.pick; paintPlaces(); load(); }
+});
+
+function applyLang(code) {
+  if (code !== 'en' && code !== 'zh-CN') return;
+  lang = code;
+  paint();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === 'ihub.lang') applyLang(e.newValue);
+});
+
+(async () => {
+  try {
+    const payload = await api('/api/settings');
+    const settings = payload.settings || payload;
+    lang = String(settings.ui_language || '').toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+  } catch {
+    lang = navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+  }
+  paint();
+  currentId = new URLSearchParams(location.search).get('location') || '';
+  await reloadConfig();
+  if (config && !(config.locations || []).length) $('adder').hidden = false;
+  paint();
+  await load();
+})();
+</script>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "Hello",
+  "description": "Starter plugin: one route, one CLI command, one MCP tool, one wall cell and one config key, no network",
+  "param.name": "Who to greet (empty = the default name)",
+  "cli.help": "Starter plugin: greet one person over HTTP, CLI and MCP",
+  "cli.greet": "Say hello to <name> (--json prints the same body as the HTTP route)",
+  "mcp.greet": "Starter plugin sample tool: returns the greeting envelope",
+  "tile.title": "Hello",
+  "config.greeting": "The greeting shown by the panel (stored at settings.plugins.hello.greeting)",
+  "default_name": "world",
+  "greeting": "hello, {name}",
+  "err.name_long": "That name is too long (40 characters max)",
+  "err.name_long_hint": "Use a shorter name, or leave it empty for the default"
+}

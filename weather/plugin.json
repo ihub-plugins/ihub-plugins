@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "id": "weather",
+  "name": "@name",
+  "icon": "sun",
+  "description": "@description",
+  "keywords": "weather tianqi daylight dial sun golden hour blue hour moon twilight 天气 气温 预报 日晷 自然光 黄金时刻 蓝调时刻 日落 月相",
+  "kind": "third-party",
+  "trust": "full",
+  "version": "0.1.0",
+  "min_ihub": "0.1.0",
+  "enable": {
+    "default": true
+  },
+  "faces": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/weather/config",
+        "handler": "_config_get",
+        "params": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/weather/config",
+        "handler": "_config_save",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "unit",
+                "type": "str",
+                "required": false,
+                "default": "",
+                "help": "@param.unit"
+              },
+              {
+                "name": "locations",
+                "type": "list[str]",
+                "required": false,
+                "default": null,
+                "nullable": true,
+                "help": "@param.locations"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/api/weather/search",
+        "handler": "_search",
+        "params": [
+          {
+            "name": "q",
+            "type": "str",
+            "help": "@param.q"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/weather/locations",
+        "handler": "_location_add",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "name",
+                "type": "str",
+                "help": "@param.name"
+              },
+              {
+                "name": "lat",
+                "type": "float",
+                "required": false,
+                "default": null,
+                "nullable": true,
+                "help": "@param.lat"
+              },
+              {
+                "name": "lon",
+                "type": "float",
+                "required": false,
+                "default": null,
+                "nullable": true,
+                "help": "@param.lon"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/weather/locations",
+        "handler": "_location_remove",
+        "params": [
+          {
+            "name": "location",
+            "type": "str",
+            "help": "@param.location"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/weather/companions",
+        "handler": "_companion_add",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "name",
+                "type": "str",
+                "help": "@param.name"
+              },
+              {
+                "name": "label",
+                "type": "str",
+                "required": false,
+                "default": "",
+                "help": "@param.label"
+              },
+              {
+                "name": "lat",
+                "type": "float",
+                "required": false,
+                "default": null,
+                "nullable": true,
+                "help": "@param.lat"
+              },
+              {
+                "name": "lon",
+                "type": "float",
+                "required": false,
+                "default": null,
+                "nullable": true,
+                "help": "@param.lon"
+              },
+              {
+                "name": "tz",
+                "type": "str",
+                "required": false,
+                "default": "",
+                "help": "@param.tz"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/weather/companions",
+        "handler": "_companion_remove",
+        "params": [
+          {
+            "name": "companion",
+            "type": "str",
+            "help": "@param.companion"
+          }
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/api/weather",
+        "handler": "_forecast",
+        "params": [
+          {
+            "name": "location",
+            "type": "str",
+            "required": false,
+            "help": "@param.location",
+            "default": ""
+          }
+        ]
+      }
+    ],
+    "cli": {
+      "command": "weather",
+      "help": "@cli.help",
+      "subcommands": [
+        {
+          "name": "now",
+          "help": "@cli.now",
+          "handler": "_cli_now",
+          "params": [
+            {
+              "name": "location",
+              "type": "str",
+              "required": false,
+              "help": "@param.location",
+              "default": "",
+              "positional": true,
+              "nargs": "?"
+            }
+          ]
+        },
+        {
+          "name": "forecast",
+          "help": "@cli.forecast",
+          "handler": "_cli_forecast",
+          "params": [
+            {
+              "name": "location",
+              "type": "str",
+              "required": false,
+              "help": "@param.location",
+              "default": "",
+              "positional": true,
+              "nargs": "?"
+            }
+          ]
+        },
+        {
+          "name": "search",
+          "help": "@cli.search",
+          "handler": "_cli_search",
+          "params": [
+            {
+              "name": "q",
+              "type": "str",
+              "help": "@param.q",
+              "default": "",
+              "positional": true,
+              "nargs": "?"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "help": "@cli.list",
+          "handler": "_cli_list"
+        },
+        {
+          "name": "add",
+          "help": "@cli.add",
+          "handler": "_cli_add",
+          "params": [
+            {
+              "name": "name",
+              "type": "str",
+              "positional": true,
+              "help": "@param.name",
+              "default": "",
+              "nargs": "?"
+            },
+            {
+              "name": "lat",
+              "type": "str",
+              "required": false,
+              "help": "@param.lat",
+              "default": "",
+              "positional": true,
+              "nargs": "?"
+            },
+            {
+              "name": "lon",
+              "type": "str",
+              "required": false,
+              "help": "@param.lon",
+              "default": "",
+              "positional": true,
+              "nargs": "?"
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "help": "@cli.remove",
+          "handler": "_cli_remove",
+          "params": [
+            {
+              "name": "location",
+              "type": "str",
+              "positional": true,
+              "help": "@param.location",
+              "default": "",
+              "nargs": "?"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "presentation": {
+    "launcher": true,
+    "panel": "panel/index.html"
+  }
+}

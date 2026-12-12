@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "hello",
+      "name": "Hello (starter plugin)",
+      "name_zh": "你好（入门样例）",
+      "description": "Starter plugin: one route, one CLI command, one MCP tool, one wall cell and one config key, no network",
+      "description_zh": "入门样例插件：一条路由、一个 CLI 命令、一个 MCP 工具、一个墙面格子、一个配置项，不联网",
+      "repo": "ihub-plugins/ihub-plugins",
+      "subdir": "hello",
+      "version": "0.1.0",
+      "min_ihub": "0.1.0",
+      "ref": "hello-v0.1.0"
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "name_zh": "天气",
+      "description": "Live weather, astronomical daylight dial, golden/blue hour, moon phase & flowing light-ribbon cards (open-meteo, no key)",
+      "description_zh": "实时天气、昼夜光照天文表盘、黄金/蓝调时刻、月相与流动自然光带墙面卡（open-meteo，免 key）",
+      "repo": "ihub-plugins/ihub-plugins",
+      "subdir": "weather",
+      "version": "0.1.0",
+      "min_ihub": "0.1.0",
+      "ref": "weather-v0.1.0"
+    },
+    {
+      "id": "zdic",
+      "name": "Zdic",
+      "name_zh": "汉典",
+      "description": "Pronunciation, radicals, stroke counts and definitions for Chinese characters and words",
+      "description_zh": "查字词读音、部首笔画与释义",
+      "repo": "ihub-plugins/ihub-plugins",
+      "subdir": "zdic",
+      "version": "0.1.0",
+      "min_ihub": "0.1.0",
+      "ref": "zdic-v0.1.0"
+    }
+  ]
+}

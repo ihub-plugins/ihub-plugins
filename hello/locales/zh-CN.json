@@ -1,0 +1,14 @@
+{
+  "name": "你好",
+  "description": "入门样例插件：一条路由、一个 CLI 命令、一个 MCP 工具、一个墙面格子、一个配置项，不联网",
+  "param.name": "要打招呼的对象（留空 = 用默认称呼）",
+  "cli.help": "入门样例插件：在 HTTP / CLI / MCP 三个面上打招呼",
+  "cli.greet": "对 <名字> 说一句你好（--json 与 HTTP 路由同一份 body）",
+  "mcp.greet": "入门样例插件的 MCP 工具：返回打招呼的信封",
+  "tile.title": "你好",
+  "config.greeting": "面板显示的问候语（存放在 settings.plugins.hello.greeting）",
+  "default_name": "世界",
+  "greeting": "你好，{name}",
+  "err.name_long": "名字太长了（最多 40 个字符）",
+  "err.name_long_hint": "换个短一点的名字，或者留空用默认称呼"
+}

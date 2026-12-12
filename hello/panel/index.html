@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Hello</title>
+  <!--
+    插件自带的屏幕：宿主只负责把这份 HTML 原样送出去，不参与构建。
+    - 它跑在自己的源上（<id>.plugins.localhost），只能打本插件声明过的路由和 /api/settings、/api/health；
+    - 白名单在宿主侧（adapters/_panel_scope.py），这里不需要也不能申请更多权限；
+    - 文案来自 /api/settings 的 ui_language，不读 localStorage，也不依赖宿主前端。
+  -->
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 14px/1.6 system-ui, -apple-system, sans-serif; margin: 28px; max-width: 640px; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 20px; opacity: .65; }
+    .row { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+    input { padding: 6px 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; background: transparent; color: inherit; }
+    button { padding: 6px 12px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+    button:hover { border-color: currentColor; }
+    #out { margin-top: 18px; padding: 12px 14px; border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent); }
+    #out[data-failed="1"] { border-left-color: #d4574e; }
+    code { font-size: 12px; opacity: .7; }
+  </style>
+</head>
+<body>
+  <h1 id="title">Hello</h1>
+  <p class="sub" id="sub">入门样例插件：这个面板只做两件事——读一个配置项，调一条自己声明的路由。</p>
+
+  <div class="row">
+    <input id="name" placeholder="名字 / name" autocomplete="off">
+    <button id="greet">打招呼</button>
+  </div>
+  <div class="row"><code id="route">GET /api/hello?name=…</code></div>
+
+  <div id="out" data-failed="0">…</div>
+
+<script>
+  const STRINGS = {
+    en: {
+      sub: 'Starter plugin: this panel does exactly two things — reads one config key and calls one of its own routes.',
+      greet: 'Greet',
+      failed: 'The host answered with an error',
+    },
+    'zh-CN': {
+      sub: '入门样例插件：这个面板只做两件事——读一个配置项，调一条自己声明的路由。',
+      greet: '打招呼',
+      failed: '宿主返回了一个错误',
+    },
+  }
+  let lang = 'en'
+  const $ = (id) => document.getElementById(id)
+  const t = (key) => (STRINGS[lang] || STRINGS.en)[key] || key
+
+  function paint() {
+    document.documentElement.lang = lang
+    $('sub').textContent = t('sub')
+    $('greet').textContent = t('greet')
+  }
+
+  async function call(url) {
+    const res = await fetch(url, { headers: { accept: 'application/json' } })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok || body.ok === false) {
+      throw new Error(body.error || body.detail || `HTTP ${res.status}`)
+    }
+    return body
+  }
+
+  async function show(name) {
+    const out = $('out')
+    out.dataset.failed = '0'
+    try {
+      const body = await call(`/api/hello?name=${encodeURIComponent(name)}`)
+      out.textContent = body.summary
+    } catch (err) {
+      out.dataset.failed = '1'
+      out.textContent = `${t('failed')}：${err.message}`
+    }
+  }
+
+  $('greet').addEventListener('click', () => show($('name').value.trim()))
+
+  ;(async () => {
+    // 语言与配置都来自宿主（面板只被允许读 /api/settings 与 /api/health）
+    try {
+      const payload = await call('/api/settings')
+      const settings = payload.settings || payload
+      lang = String(settings.ui_language || '').toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
+      const greeting = (settings.plugins || {}).hello?.greeting
+      if (typeof greeting === 'string' && greeting.trim()) $('name').placeholder = greeting.trim()
+    } catch { /* 读不到就用默认语言，面板不能因此白屏 */ }
+    paint()
+    show('')
+  })()
+</script>
+</body>
+</html>
