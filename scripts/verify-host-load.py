@@ -10,7 +10,7 @@ Usage (from the repository root):
     python3 scripts/verify-host-load.py             # every plugin in this repository
     python3 scripts/verify-host-load.py zdic        # just one
 
-Needs `ihub` on PATH (`uv tool install "inkandcoin-ihub>=0.1.0"`). Runs the host in a throwaway config
+Needs `ihub` on PATH (`uv tool install "ihub-app>=0.1.0"`). Runs the host in a throwaway config
 root, so it never touches `~/.ihub`.
 """
 
@@ -111,7 +111,7 @@ def run_host(config_root: Path, plugin_id: str, lang: str) -> dict:
 
 def main(argv: list[str]) -> int:
     if not shutil.which("ihub"):
-        print('ihub is not on PATH — install it first: uv tool install "inkandcoin-ihub>=0.1.0"')
+        print('ihub is not on PATH — install it first: uv tool install "ihub-app>=0.1.0"')
         return 1
     problems: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:

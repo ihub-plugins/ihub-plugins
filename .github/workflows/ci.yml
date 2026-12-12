@@ -31,7 +31,7 @@ jobs:
       # 找不到文件而失败。PyPI 上有了 ihub 之后，把仓库变量 IHUB_PYPI_READY 设成 true 即启用。
       - name: 装宿主
         if: vars.IHUB_PYPI_READY == 'true'
-        run: uv tool install "inkandcoin-ihub>=0.1.0"
+        run: uv tool install "ihub-app>=0.1.0"
 
       - name: 真加载一遍（每个插件，en / zh-CN）
         if: vars.IHUB_PYPI_READY == 'true'
