@@ -23,9 +23,13 @@ jobs:
       - name: registry 远端漂移（外部条目按固定 ref 取 plugin.json）
         run: python3 scripts/verify-registry.py --network
 
+      # 真加载用的是 PyPI 上的宿主。发布前这两步是跳过的：源码树里没有构建产物
+      # （web/dist、capsules 都是 gitignored），`uv tool install git+…` 会因 force-include
+      # 找不到文件而失败。PyPI 上有了 ihub 之后，把仓库变量 IHUB_PYPI_READY 设成 true 即启用。
       - name: 装宿主
-        # PyPI 上还没有 ihub：先用核心仓库的源码装（发布后可换成 `uv tool install ihub`）
-        run: uv tool install "git+https://github.com/inkandcoin/ihub"
+        if: vars.IHUB_PYPI_READY == 'true'
+        run: uv tool install "ihub>=0.1.0"
 
       - name: 真加载一遍（每个插件，en / zh-CN）
+        if: vars.IHUB_PYPI_READY == 'true'
         run: python3 scripts/verify-host-load.py
