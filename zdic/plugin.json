@@ -84,6 +84,8 @@
   "version": "0.1.0",
   "min_ihub": "0.1.0",
   "license": "MIT",
+  "author": "Ink & Coin Studio",
+  "homepage": "https://inkandcoin.com",
   "presentation": {
     "panel": "panel/index.html"
   }
