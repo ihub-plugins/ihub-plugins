@@ -19,9 +19,9 @@
       "description": "Local-first clipboard history with smart type detection, pinning, search, and quick paste.",
       "description_zh": "本地优先的剪贴板历史管理器，支持自动分类、置顶收藏、实时检索与一键回填。",
       "repo": "ihub-plugins/ihub-plugin-clipboard",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "min_ihub": "0.1.0",
-      "ref": "v0.1.0"
+      "ref": "v0.2.0"
     },
     {
       "id": "dev-topology",
