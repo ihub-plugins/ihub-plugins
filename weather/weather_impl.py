@@ -206,10 +206,17 @@ def unit_label(unit: str) -> str:
     return "°F" if unit == "f" else "°C"
 
 
-def temp(value: float | None, unit: str) -> str:
+def temp_number(value: float | None, unit: str) -> float | None:
+    """Convert a Celsius reading to the configured unit (numbers only; ``None`` stays ``None``)."""
     if value is None:
+        return None
+    return value * 9 / 5 + 32 if unit == "f" else value
+
+
+def temp(value: float | None, unit: str) -> str:
+    shown = temp_number(value, unit)
+    if shown is None:
         return "—"
-    shown = value * 9 / 5 + 32 if unit == "f" else value
     return f"{round(shown)}{unit_label(unit)}"
 
 

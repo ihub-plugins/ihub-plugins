@@ -14,13 +14,18 @@
 -->
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: transparent;
     --fg: #1c1c1e; --muted: #6b7280; --line: #d1d5db;
     --card: #ffffff; --accent: #2563eb; --chip: #f3f4f6;
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --fg: #e5e7eb; --muted: #9ca3af; --line: #374151; --card: #1f2937; --accent: #60a5fa; --chip: #111827;
+  }
+  /* Standalone visit: no host theme message, follow the OS preference. */
   @media (prefers-color-scheme: dark) {
-    :root { --fg: #e5e7eb; --muted: #9ca3af; --line: #374151; --card: #1f2937; --accent: #60a5fa; --chip: #111827; }
+    :root:not([data-theme]) { color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --line: #374151; --card: #1f2937; --accent: #60a5fa; --chip: #111827; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--fg);
@@ -167,6 +172,17 @@ function applyLang(code) {
 }
 window.addEventListener('storage', (e) => {
   if (e.key === 'ihub.lang') applyLang(e.newValue);
+});
+
+/* Host theme: the workbench posts { type: 'ihub:theme', theme } on load and on every switch. */
+function applyTheme(theme) {
+  if (theme !== 'light' && theme !== 'dark') return;
+  document.documentElement.dataset.theme = theme;
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (m && typeof m === 'object' && m.type === 'ihub:theme') applyTheme(m.theme);
 });
 
 (async () => {

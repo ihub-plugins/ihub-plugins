@@ -1,13 +1,13 @@
-"""Weather & Daylight Dial adapter (third-party plugin): one wall cell per configured location.
+"""Weather adapter (third-party plugin): one weather wall cell per configured location.
 
 The plugin declares three of the host's faces and they all read the same config:
 
-* ``faces.routes`` — ``/api/weather`` (one location + astronomical daylight dial + companions),
+* ``faces.routes`` — ``/api/weather`` (one location + forecast + compact daylight data + companions),
   ``/api/weather/config``, ``/api/weather/search``, ``/api/weather/locations`` and
   ``/api/weather/companions`` (up to 2 cross-timezone companion pins)
 * ``faces.cli``    — ``ihub weather now | forecast | search | list | add | remove``
 * ``presentation.tiles`` via ``TOOL_META["tiles"]`` — **one cell per location**, produced from
-  ``weather.json`` at discovery time, rendered as a flowing 24-hour natural light ribbon card.
+  ``weather.json`` at discovery time, rendered as a weather card with a quiet daylight footer.
 
 Rootless: open-meteo is free and needs no key, so there is nothing to configure before it works —
 ``ihub weather add 北京`` is enough (the place is looked up; coordinates only pin a same-named one).
@@ -198,11 +198,9 @@ def _tiles() -> list[dict]:
     return tiles
 
 
-#: The wall card draws itself as a living natural-light ribbon:
-#: Top row — weather icon, temperature, condition, and walk/daylight badge.
-#: Center — a flowing 24-hour astronomical light ribbon (night -> blue -> golden -> daylight ->
-#: golden -> blue -> night) with a live glowing sun/moon beacon and subtle companion dots.
-#: Bottom — H/L range, sunrise/sunset marks, and lunar phase.
+#: The wall card keeps weather first: a hero row (icon, temperature, condition, high/low),
+#: a compact facts row (feels like, humidity, wind, rain chance), and a quiet footer with a
+#: thin 24-hour light track + sunrise/sunset + moon. The daylight dial lives in the panel.
 HERO = """<!doctype html><meta charset="utf-8">
 <style>
   :root { color-scheme: dark light; }
@@ -211,92 +209,61 @@ HERO = """<!doctype html><meta charset="utf-8">
     margin: 0; padding: 2px 1px 0; color: #e6e8ea; background: transparent;
     font: 12px/1.3 system-ui, -apple-system, "PingFang SC", sans-serif;
     -webkit-font-smoothing: antialiased; overflow: hidden;
-    display: flex; flex-direction: column; justify-content: space-between; height: 100vh;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 4px; height: 100vh;
   }
   body.light { color: #14181d; }
-  .top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .icon { font-size: 19px; line-height: 1; flex: 0 0 auto; }
-  .temp { font-size: 26px; font-weight: 300; letter-spacing: -0.8px; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
-  .cond { color: #93a0ad; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .pill {
-    margin-left: auto; flex: 0 0 auto; font-size: 10.5px; font-weight: 500;
-    padding: 2px 7px; border-radius: 999px; white-space: nowrap;
-    background: rgba(124, 196, 255, .14); color: #9ad4ff;
-    border: 1px solid rgba(124, 196, 255, .25);
+  .main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .icon { font-size: 22px; line-height: 1; flex: 0 0 auto; }
+  .temp {
+    font-size: 30px; font-weight: 400; letter-spacing: -1px; line-height: 1;
+    font-variant-numeric: tabular-nums; flex: 0 0 auto; display: inline-flex; align-items: flex-start;
   }
-  .pill.golden { background: rgba(251, 176, 59, .18); color: #ffd07a; border-color: rgba(251, 176, 59, .36); }
-  .pill.ideal { background: rgba(74, 222, 128, .15); color: #86efac; border-color: rgba(74, 222, 128, .3); }
-  .pill.hurry { background: rgba(251, 146, 60, .18); color: #fdba74; border-color: rgba(251, 146, 60, .36); }
-  .pill.blue { background: rgba(96, 165, 250, .18); color: #93c5fd; border-color: rgba(96, 165, 250, .34); }
-  .pill.indoor, .pill.caution { background: rgba(248, 113, 113, .14); color: #fca5a5; border-color: rgba(248, 113, 113, .28); }
-  .pill.night { background: rgba(148, 163, 184, .14); color: #cbd5e1; border-color: rgba(148, 163, 184, .24); }
-  body.light .cond, body.light .foot { color: #5c6773; }
-  body.light .pill { background: rgba(11, 116, 196, .1); color: #0b63a8; border-color: rgba(11, 116, 196, .24); }
-  body.light .pill.golden { background: rgba(217, 119, 6, .12); color: #b45309; border-color: rgba(217, 119, 6, .3); }
-  body.light .pill.ideal { background: rgba(22, 163, 74, .12); color: #15803d; border-color: rgba(22, 163, 74, .28); }
-  body.light .pill.hurry { background: rgba(234, 88, 12, .12); color: #c2410c; border-color: rgba(234, 88, 12, .28); }
-  body.light .pill.indoor, body.light .pill.caution { background: rgba(220, 38, 38, .1); color: #b91c1c; border-color: rgba(220, 38, 38, .24); }
-  body.light .pill.night { background: rgba(71, 85, 105, .1); color: #475569; border-color: rgba(71, 85, 105, .22); }
+  .temp .unit { font-size: 12px; font-weight: 500; letter-spacing: 0; color: #93a0ad; margin: 2px 0 0 1px; }
+  .desc { min-width: 0; flex: 1 1 auto; }
+  .cond { font-size: 12.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .range { font-size: 11px; line-height: 1.25; color: #93a0ad; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .range .hi { color: #ffd07a; font-weight: 600; }
+  body.light .cond, body.light .range, body.light .fact .k, body.light .sunmeta, body.light .temp .unit { color: #5c6773; }
+  body.light .range .hi { color: #b45309; }
 
-  .ribbon-wrap { position: relative; margin: 5px 0 3px; }
-  .ribbon {
-    position: relative; height: 14px; border-radius: 999px; overflow: hidden;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
-  }
-  body.light .ribbon { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
-  .ribbon-shimmer {
-    position: absolute; inset: 0;
-    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.16) 48%, transparent 64%);
-    background-size: 220% 100%;
-    animation: flow 9s ease-in-out infinite;
-    pointer-events: none;
-  }
-  @keyframes flow {
-    0% { background-position: 130% 0; }
-    100% { background-position: -130% 0; }
-  }
-  .tick {
-    position: absolute; top: 2px; bottom: 2px; width: 1px;
-    background: rgba(255, 255, 255, .42); pointer-events: none;
-  }
-  .now-dot {
-    position: absolute; top: 50%; width: 10px; height: 10px;
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; }
+  .fact { min-width: 0; display: flex; align-items: baseline; gap: 3px; white-space: nowrap; overflow: hidden; }
+  .fact .k { font-size: 10px; color: #93a0ad; flex: 0 0 auto; }
+  .fact .v { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+
+  .sun { display: flex; flex-direction: column; gap: 3px; }
+  .lightbar { position: relative; height: 4px; border-radius: 999px; }
+  .beacon {
+    position: absolute; top: 50%; width: 8px; height: 8px;
     transform: translate(-50%, -50%); border-radius: 50%;
     background: #fff9db; border: 1.5px solid rgba(15, 23, 42, .65);
-    box-shadow: 0 0 8px 2px rgba(255, 224, 130, .85);
-    z-index: 3;
+    box-shadow: 0 0 6px 1px rgba(255, 224, 130, .8);
   }
-  .now-dot.night {
-    background: #dbeafe; box-shadow: 0 0 7px 2px rgba(147, 197, 253, .75);
+  .beacon.night { background: #dbeafe; box-shadow: 0 0 5px 1px rgba(147, 197, 253, .7); }
+  .sunmeta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    color: #93a0ad; font-size: 10.5px; line-height: 1.2; font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden;
   }
-  .comp-dot {
-    position: absolute; top: 50%; width: 6px; height: 6px;
-    transform: translate(-50%, -50%); border-radius: 50%;
-    background: #f8fafc; border: 1px solid rgba(15, 23, 42, .7);
-    opacity: .9; z-index: 2;
-  }
-  .foot {
-    display: flex; align-items: center; gap: 6px; color: #93a0ad;
-    font-size: 11px; font-variant-numeric: tabular-nums;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .foot b { font-weight: 600; color: inherit; }
-  .foot .right { margin-left: auto; flex: 0 0 auto; }
+  .sunmeta span { overflow: hidden; text-overflow: ellipsis; }
 </style>
-<div class="top">
+<div class="main">
   <span class="icon" id="icon">·</span>
-  <span class="temp" id="temp">—</span>
-  <span class="cond" id="cond"></span>
-  <span class="pill" id="pill"></span>
-</div>
-<div class="ribbon-wrap">
-  <div class="ribbon" id="ribbon">
-    <div class="ribbon-shimmer"></div>
+  <span class="temp"><span id="temp">—</span><span class="unit" id="unit"></span></span>
+  <div class="desc">
+    <div class="cond" id="cond"></div>
+    <div class="range"><span class="hi" id="hi"></span> <span class="lo" id="lo"></span></div>
   </div>
 </div>
-<div class="foot">
-  <span id="facts"></span>
-  <span class="right" id="astro"></span>
+<div class="facts">
+  <div class="fact"><span class="k" id="kFeels"></span><span class="v" id="vFeels"></span></div>
+  <div class="fact"><span class="k" id="kHumidity"></span><span class="v" id="vHumidity"></span></div>
+  <div class="fact"><span class="k" id="kWind"></span><span class="v" id="vWind"></span></div>
+  <div class="fact"><span class="k" id="kPop"></span><span class="v" id="vPop"></span></div>
+</div>
+<div class="sun">
+  <div class="lightbar" id="lightbar"><span class="beacon" id="beacon"></span></div>
+  <div class="sunmeta"><span id="sunText"></span><span id="moonText"></span></div>
 </div>
 <script>
   const $ = (id) => document.getElementById(id)
@@ -324,45 +291,39 @@ HERO = """<!doctype html><meta charset="utf-8">
       + '#0f1b38 ' + pct(Math.min(1440, bp + 40)) + ','
       + '#0b1124 100%)'
   }
+  const num = (v) => v == null || typeof v !== 'number' || Number.isNaN(v) ? null : Math.round(v)
   const paint = (msg) => {
     const d = msg.data || {}
     document.body.classList.toggle('light', msg.theme === 'light')
     $('icon').textContent = d.icon || '·'
-    $('temp').textContent = d.temp == null ? '—' : Math.round(d.temp) + '°'
+    $('temp').textContent = d.temp == null ? '—' : Math.round(d.temp)
+    $('unit').textContent = d.unit || ''
     $('cond').textContent = d.text || ''
-    const pill = $('pill')
-    pill.textContent = d.walk_text || d.countdown || ''
-    pill.className = 'pill ' + (d.walk_level || '')
-    pill.style.display = pill.textContent ? '' : 'none'
-
-    const ribbon = $('ribbon')
-    const b = d.bands || {}
-    ribbon.style.background = buildGradient(b)
-    let html = '<div class="ribbon-shimmer"></div>'
-    if (b.sunrise_min != null) html += '<span class="tick" style="left:' + pct(b.sunrise_min) + '"></span>'
-    if (b.sunset_min != null) html += '<span class="tick" style="left:' + pct(b.sunset_min) + '"></span>'
-    const comps = Array.isArray(d.companions) ? d.companions : []
-    comps.forEach((c) => {
-      if (c && c.now_min != null) {
-        html += '<span class="comp-dot" title="' + (c.label || '') + ' ' + (c.local_time || '') + '" style="left:' + pct(c.now_min) + '"></span>'
-      }
-    })
-    if (d.now_min != null) {
-      const isNight = d.phase === 'night' || d.phase === 'twilight_am' || d.phase === 'twilight_pm'
-      html += '<span class="now-dot' + (isNight ? ' night' : '') + '" style="left:' + pct(d.now_min) + '"></span>'
-    }
-    ribbon.innerHTML = html
+    $('hi').textContent = d.hi == null ? '' : '↑' + Math.round(d.hi) + '°'
+    $('lo').textContent = d.lo == null ? '' : '↓' + Math.round(d.lo) + '°'
 
     const L = d.labels || {}
-    $('facts').innerHTML = [
-      d.hi != null ? (L.hi || 'H') + ' <b>' + Math.round(d.hi) + '°</b>' : '',
-      d.lo != null ? (L.lo || 'L') + ' <b>' + Math.round(d.lo) + '°</b>' : '',
-      d.countdown ? '<b>' + d.countdown + '</b>' : '',
-    ].filter(Boolean).join(' · ')
-    $('astro').textContent = [
-      b.sunrise && b.sunset ? b.sunrise + '–' + b.sunset : '',
-      d.moon_icon ? d.moon_icon + (d.moon_illum != null ? ' ' + d.moon_illum + '%' : '') : '',
-    ].filter(Boolean).join(' · ')
+    $('kFeels').textContent = L.feels || ''
+    $('kHumidity').textContent = L.humidity || ''
+    $('kWind').textContent = L.wind || ''
+    $('kPop').textContent = L.pop || ''
+    const feels = num(d.feels)
+    $('vFeels').textContent = feels == null ? '—' : feels + '°'
+    $('vHumidity').textContent = d.humidity == null ? '—' : Math.round(d.humidity) + '%'
+    $('vWind').textContent = d.wind == null ? '—' : Math.round(d.wind) + ' km/h'
+    $('vPop').textContent = d.pop == null ? '—' : Math.round(d.pop) + '%'
+
+    const b = d.bands || {}
+    $('lightbar').style.background = buildGradient(b)
+    $('beacon').style.left = d.now_min == null ? '50%' : pct(d.now_min)
+    const night = d.phase === 'night' || d.phase === 'twilight_am' || d.phase === 'twilight_pm'
+    $('beacon').className = 'beacon' + (night ? ' night' : '')
+    const sunrise = d.sunrise || b.sunrise || '—'
+    const sunset = d.sunset || b.sunset || '—'
+    $('sunText').textContent = '☀ ' + sunrise + '–' + sunset
+    $('moonText').textContent = d.moon_icon
+      ? d.moon_icon + (d.moon_illum != null ? ' ' + d.moon_illum + '%' : '')
+      : ''
   }
   addEventListener('message', (event) => {
     const msg = event.data
@@ -373,38 +334,35 @@ HERO = """<!doctype html><meta charset="utf-8">
 """
 
 
-def _hero(data: dict, loc: dict, unit: str, dial: dict, companions: list[dict]) -> dict:
-    """The card's own drawing payload: weather + flowing light ribbon + moon + companions."""
+def _hero(data: dict, loc: dict, unit: str, dial: dict) -> dict:
+    """The card's own drawing payload: current weather + compact facts + quiet daylight footer."""
     now, today = data["now"], (data["days"] or [{}])[0]
-    dl = dial["daylight"]
-    if dl["next_event"] == "sunset" and dl["remaining_min"] > 0:
-        countdown = t("hero.daylight_left", time=_fmt_dur(dl["remaining_min"]))
-    elif dl["next_event"] == "sunrise" and dl["next_event_in_min"] > 0:
-        countdown = t("hero.sunrise_in", time=_fmt_dur(dl["next_event_in_min"]))
-    else:
-        countdown = dial["sun"]["phase_text"]
-
+    shown = lambda v: round(v) if isinstance(v, (int, float)) else None  # noqa: E731
     return {
         "name": loc["name"],
         "icon": W.wmo_emoji(now["code"]),
         "text": _label(now["code"]),
-        "temp": now["temp"],
-        "hi": today.get("hi"),
-        "lo": today.get("lo"),
-        "unit": unit,
+        "temp": shown(W.temp_number(now.get("temp"), unit)),
+        "feels": shown(W.temp_number(now.get("apparent"), unit)),
+        "humidity": now.get("humidity"),
+        "wind": shown(now.get("wind")),
+        "pop": today.get("pop"),
+        "hi": shown(W.temp_number(today.get("hi"), unit)),
+        "lo": shown(W.temp_number(today.get("lo"), unit)),
+        "unit": W.unit_label(unit),
         "now_min": dial["now_min"],
         "phase": dial["sun"]["phase"],
         "bands": dial["bands"],
-        "countdown": countdown,
-        "walk_level": dial["walk"]["level"],
-        "walk_text": dial["walk"]["text"],
+        "sunrise": dial["bands"].get("sunrise"),
+        "sunset": dial["bands"].get("sunset"),
         "moon_icon": dial["moon"]["icon"],
         "moon_illum": dial["moon"]["illumination"],
-        "companions": [
-            {"label": c["label"], "local_time": c["local_time"], "now_min": c["now_min"]}
-            for c in companions
-        ],
-        "labels": {"hi": t("hero.hi"), "lo": t("hero.lo")},
+        "labels": {
+            "feels": t("hero.feels"),
+            "humidity": t("hero.humidity"),
+            "wind": t("hero.wind"),
+            "pop": t("hero.pop"),
+        },
     }
 
 
@@ -433,7 +391,7 @@ def _fetch_tiles(specs: list[dict]) -> dict:
             continue
         now, today = data["now"], (data["days"] or [{}])[0]
         unit = cfg["unit"]
-        dial, companions = _build_daylight(data, loc, cfg)
+        dial, _ = _build_daylight(data, loc, cfg)
         summary = t(
             "cell.header",
             text=_label(now["code"]),
@@ -453,7 +411,7 @@ def _fetch_tiles(specs: list[dict]) -> dict:
                              blocks=[{"label": t("cell.block.temp"), "value": W.temp(now["temp"], unit)},
                                      {"label": t("cell.block.hi"), "value": W.temp(today.get("hi"), unit)},
                                      {"label": t("cell.block.lo"), "value": W.temp(today.get("lo"), unit)}],
-                             embed={"html": HERO, "data": _hero(data, loc, unit, dial, companions)})
+                             embed={"html": HERO, "data": _hero(data, loc, unit, dial)})
     return out
 
 
@@ -584,14 +542,22 @@ def _forecast(location: str | None = None) -> dict:
     cfg = W.load()
     unit = cfg["unit"]
     dial, companions = _build_daylight(data, loc, cfg)
+
+    def shown(value):
+        """Convert a Celsius reading for display (rounded, ``None`` preserved)."""
+        number = W.temp_number(value, unit)
+        return round(number) if isinstance(number, (int, float)) else None
+
     for day in data["days"]:
         day["text"] = _label(day["code"])
         day["icon"] = W.wmo_emoji(day["code"])
+        day["hi"] = shown(day.get("hi"))
+        day["lo"] = shown(day.get("lo"))
     for hour in data["hours"]:
         hour["icon"] = W.wmo_emoji(hour["code"])
+        hour["temp"] = shown(hour.get("temp"))
     for key in ("temp", "apparent"):
-        if data["now"].get(key) is not None:
-            data["now"][key] = round(data["now"][key]) if unit == "c" else round(data["now"][key] * 9 / 5 + 32)
+        data["now"][key] = shown(data["now"].get(key))
     data["now"]["text"] = _label(data["now"]["code"])
     data["now"]["icon"] = W.wmo_emoji(data["now"]["code"])
     data["unit"] = W.unit_label(unit)

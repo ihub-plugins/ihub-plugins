@@ -2,21 +2,32 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weather · Daylight Dial</title>
+<title>Weather</title>
 <!--
-  The weather & Daylight Dial screen: one self-contained file (inline CSS + JS, no build step).
-  Reads /api/weather (forecast + 24h astronomical daylight dial + cross-timezone companions),
-  /api/weather/config, /api/weather/search, /api/weather/locations and /api/weather/companions.
+  The weather screen: one self-contained file (inline CSS + JS, no build step).
+  Weather first — current conditions, next 24 hours, next 7 days — with a compact sunlight card
+  (sunrise/sunset, light ribbon) whose dial, golden/blue hours, moon phase and cross-timezone
+  companions live behind an expandable details section.
+  Reads /api/weather, /api/weather/config, /api/weather/search, /api/weather/locations and
+  /api/weather/companions.
 -->
 <style>
   :root {
-    color-scheme: dark light;
+    color-scheme: dark;
     --bg: #0c0f13; --card: #13181e; --card-2: #171e26; --line: #232c35;
     --text: #e7ebef; --dim: #92a0ae; --accent: #7cc4ff; --warm: #ffd166;
     --gold: #f6b24c; --blue: #5fa0f5; --ok: #4ade80; --danger: #e06c62;
   }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f7fa; --card: #ffffff; --card-2: #f8fafc; --line: #e2e7ee;
+    --text: #181d23; --dim: #5c6672; --accent: #0b74c4; --warm: #c97a00;
+    --gold: #d97706; --blue: #2563eb; --ok: #15803d; --danger: #c43d35;
+  }
+  /* Standalone visit: no host theme message, follow the OS preference. */
   @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme]) {
+      color-scheme: light;
       --bg: #f5f7fa; --card: #ffffff; --card-2: #f8fafc; --line: #e2e7ee;
       --text: #181d23; --dim: #5c6672; --accent: #0b74c4; --warm: #c97a00;
       --gold: #d97706; --blue: #2563eb; --ok: #15803d; --danger: #c43d35;
@@ -66,17 +77,111 @@
 
   /* Weather Hero */
   .hero {
-    display: flex; gap: 20px; align-items: center;
+    display: flex; gap: 22px; align-items: center; justify-content: space-between;
     background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 16px 20px; flex-wrap: wrap;
+    border-radius: 14px; padding: 18px 22px; flex-wrap: wrap;
   }
-  .hero .now { font-size: 42px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-  .hero .icon { font-size: 42px; line-height: 1; }
-  .hero .info { flex: 1 1 240px; min-width: 0; }
-  .hero-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, max-content)); gap: 8px 24px; margin-top: 8px; }
+  .hero-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .hero .icon { font-size: 48px; line-height: 1; flex: 0 0 auto; }
+  .hero .temp-wrap { display: flex; align-items: flex-start; gap: 2px; }
+  .hero .now { font-size: 52px; font-weight: 300; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .hero .unit { font-size: 16px; font-weight: 500; color: var(--dim); margin-top: 5px; letter-spacing: 0; }
+  .hero .desc { min-width: 0; }
+  .hero .cond { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .hero .place-name { color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  .hero .range { margin-top: 4px; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .hero .range .hi { color: var(--warm); font-weight: 600; }
+  .hero .range .lo { color: var(--dim); }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(76px, auto)); gap: 10px 26px; }
+  .fact { min-width: 0; }
   .fact .k { color: var(--dim); font-size: 11.5px; }
-  .fact .v { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  .fact .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Hourly grid */
+  section { margin-top: 22px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+  .hour-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+  @media (max-width: 980px) { .hours { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .hours { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .hours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .hour {
+    border-radius: 10px; padding: 8px 4px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .hour.now { background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .hour .t { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .hour.now .t { color: var(--accent); font-weight: 600; }
+  .hour .i { font-size: 20px; line-height: 1.25; margin: 2px 0; }
+  .hour .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .hour .p { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; min-height: 16px; }
+  .hour .p.likely { color: var(--accent); font-weight: 600; }
+
+  /* 7-day list */
+  .days-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; }
+  .day {
+    display: grid; align-items: center; column-gap: 10px;
+    grid-template-columns: 92px 28px minmax(0, 1fr) 52px minmax(70px, 170px) 92px;
+    padding: 10px 0; border-top: 1px solid var(--line);
+  }
+  .day:first-child { border-top: 0; }
+  .day .d { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .day .d small { color: var(--dim); font-size: 11px; font-weight: 400; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  .day .i { font-size: 20px; text-align: center; }
+  .day .x { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .day .p { color: var(--dim); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  .day .p.likely { color: var(--accent); font-weight: 600; }
+  .day .range-track { position: relative; height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .day .range-fill {
+    position: absolute; top: 0; bottom: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--warm));
+  }
+  .day .t { display: flex; justify-content: flex-end; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+  .day .hi { color: var(--warm); font-weight: 600; }
+  .day .lo { color: var(--dim); }
+
+  /* Sunlight — compact by default, details in a disclosure */
+  .sun-card {
+    margin-top: 22px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px;
+  }
+  .sun-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sun-title { font-size: 13px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  .phase-tag {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--card-2); border: 1px solid var(--line); color: var(--accent);
+  }
+  .sun-meta { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sun-stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 8px; margin-bottom: 10px;
+  }
+  .sun-stat { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; min-width: 0; }
+  .sun-stat .k { font-size: 11px; color: var(--dim); }
+  .sun-stat .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sun-progress { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .sun-progress > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--accent)); }
+
+  .ribbon-bar {
+    position: relative; height: 10px; border-radius: 999px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+  }
+  .ribbon-beacon {
+    position: absolute; top: 50%; width: 11px; height: 11px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: #fff9db; border: 1.5px solid rgba(12, 18, 30, .75);
+    box-shadow: 0 0 8px 1px rgba(255, 224, 130, .8);
+  }
+  .ribbon-comp {
+    position: absolute; top: 50%; width: 6px; height: 6px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: #f8fafc; border: 1px solid rgba(15, 23, 42, .8);
+  }
+  .ribbon-axis {
+    display: flex; justify-content: space-between; margin-top: 5px;
+    font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; gap: 8px; flex-wrap: wrap;
+  }
 
   .walk-pill {
     display: inline-flex; align-items: center; gap: 6px;
@@ -90,20 +195,16 @@
   .walk-pill.indoor, .walk-pill.caution { background: rgba(224, 108, 98, .14); color: var(--danger); border-color: rgba(224, 108, 98, .32); }
   .walk-pill.night { background: rgba(148, 163, 184, .12); color: var(--dim); }
 
-  /* Daylight Dial Showcase */
-  .dial-card {
-    margin-top: 16px; background: var(--card); border: 1px solid var(--line);
-    border-radius: 16px; padding: 16px 18px 18px;
+  .sun-details { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .sun-details > summary {
+    cursor: pointer; list-style: none; font-size: 12.5px; color: var(--dim);
+    display: inline-flex; align-items: center; gap: 6px; user-select: none;
   }
-  .dial-top {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
-  }
-  .dial-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
-  .phase-tag {
-    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
-    background: var(--card-2); border: 1px solid var(--line); color: var(--accent);
-  }
-  .sun-meta { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sun-details > summary::-webkit-details-marker { display: none; }
+  .sun-details > summary::before { content: '▸'; font-size: 11px; transition: transform .15s; display: inline-block; }
+  .sun-details[open] > summary::before { transform: rotate(90deg); }
+  .sun-details > summary:hover { color: var(--text); }
+  .sun-details-body { margin-top: 12px; }
 
   .dial-stage {
     position: relative; width: 100%; border-radius: 12px; overflow: hidden;
@@ -119,42 +220,10 @@
   }
   .dial-tip.show { opacity: 1; }
 
-  /* Flowing 24h light ribbon */
-  .ribbon-row { margin-top: 10px; }
-  .ribbon-bar {
-    position: relative; height: 14px; border-radius: 999px; overflow: hidden;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
-  }
-  .ribbon-shimmer {
-    position: absolute; inset: 0;
-    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.16) 48%, transparent 64%);
-    background-size: 220% 100%; animation: ribbonFlow 9s ease-in-out infinite;
-    pointer-events: none;
-  }
-  @keyframes ribbonFlow {
-    0% { background-position: 130% 0; }
-    100% { background-position: -130% 0; }
-  }
-  .ribbon-beacon {
-    position: absolute; top: 50%; width: 11px; height: 11px;
-    transform: translate(-50%, -50%); border-radius: 50%;
-    background: #fff9db; border: 1.5px solid rgba(12, 18, 30, .75);
-    box-shadow: 0 0 9px 2px rgba(255, 224, 130, .85);
-  }
-  .ribbon-comp {
-    position: absolute; top: 50%; width: 7px; height: 7px;
-    transform: translate(-50%, -50%); border-radius: 50%;
-    background: #f8fafc; border: 1px solid rgba(15, 23, 42, .8);
-  }
-  .ribbon-axis {
-    display: flex; justify-content: space-between; margin-top: 4px;
-    font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums;
-  }
-
-  /* 4-card astronomical readout */
+  /* Astronomical readout inside details */
   .astro-grid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-    gap: 10px; margin-top: 14px;
+    gap: 10px; margin-top: 12px;
   }
   .astro-box {
     background: var(--card-2); border: 1px solid var(--line);
@@ -162,14 +231,12 @@
     display: flex; flex-direction: column; gap: 4px;
   }
   .astro-k { font-size: 11.5px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
-  .astro-v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .astro-v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
   .astro-sub { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .prog { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 4px; }
-  .prog > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--accent)); }
   .moon-row { display: flex; align-items: center; gap: 11px; }
   .moon-svg { width: 34px; height: 34px; flex: 0 0 auto; }
 
-  /* Companion strip */
+  /* Companion strip (inside sun details) */
   .comp-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .comp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .comp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
@@ -201,31 +268,28 @@
   .quick-locs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
   .quick-locs button { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; }
 
-  /* Hourly & 7-day */
-  section { margin-top: 22px; }
-  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
-  .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-  .hour { flex: 0 0 auto; width: 62px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; }
-  .hour .t { color: var(--dim); font-size: 11px; }
-  .hour .i { font-size: 18px; margin: 3px 0; }
-  .hour .v { font-weight: 600; }
-  .hour .p { color: var(--accent); font-size: 11px; }
-  .days { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 8px; }
-  .day {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
-    display: grid; grid-template-columns: auto 1fr auto; column-gap: 7px; row-gap: 3px; align-items: center;
-  }
-  .day .d { grid-area: 1 / 1 / 2 / 2; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .day .sun-mm { grid-area: 1 / 2 / 2 / 3; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
-  .day .p { grid-area: 1 / 3 / 2 / 4; text-align: right; color: var(--accent); font-size: 12px; }
-  .day .i { grid-area: 2 / 1 / 3 / 2; font-size: 18px; }
-  .day .x { grid-area: 2 / 2 / 3 / 3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .day .t { grid-area: 2 / 3 / 3 / 4; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .day .hi { color: var(--warm); font-weight: 600; }
-  .day .lo { color: var(--dim); }
   .empty, .error { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
   .error { border-color: #b4443c; }
   [hidden] { display: none !important; }
+
+  @media (max-width: 640px) {
+    body { padding: 14px; }
+    .hero { padding: 16px; gap: 14px; }
+    .hero .now { font-size: 42px; }
+    .hero .icon { font-size: 38px; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+    .sun-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .day {
+      grid-template-columns: 86px 24px 44px minmax(0, 1fr); column-gap: 8px; row-gap: 6px;
+      grid-template-areas: "d i p t" "bar bar bar bar";
+    }
+    .day .d { grid-area: d; }
+    .day .i { grid-area: i; }
+    .day .x { display: none; }
+    .day .p { grid-area: p; }
+    .day .range-track { grid-area: bar; }
+    .day .t { grid-area: t; }
+  }
 </style>
 
 <header>
@@ -256,22 +320,26 @@
 <script>
 const STRINGS = {
   en: {
-    title: 'Weather · Daylight Dial', refresh: 'Refresh', add: '＋ Add place', close: 'Close',
+    title: 'Weather', refresh: 'Refresh', add: '＋ Add place', close: 'Close',
     searchPlaceholder: 'Search a city, e.g. Shanghai / Tokyo', search: 'Search', searching: 'Searching…',
     addHere: 'Add', remove: 'Remove {name}',
     noMatches: 'No place matches “{q}”. Try a shorter name, or add a province or country.',
     searchFailed: 'Search failed', geocoderDown: 'the place search needs geocoding-api.open-meteo.com',
     addFailed: 'Could not add that place', removeFailed: 'Could not remove that place',
     unitFailed: 'Could not save the unit',
-    emptyTitle: 'No place yet', emptyBody: 'Search a city above — one click adds it, and it gets its own daylight ribbon card.',
+    emptyTitle: 'No place yet', emptyBody: 'Search a city above — one click adds it, and it gets its own weather card.',
     loadFailed: 'Could not load the weather', loadHint: 'api.open-meteo.com unreachable looks exactly like this',
     noPlugin: 'The weather plugin is not answering',
-    feels: 'Feels like', humidity: 'Humidity', wind: 'Wind', pop: 'Rain',
-    hours: 'Next 24 hours', days: 'Next 7 days', degree: '°',
+    feels: 'Feels like', humidity: 'Humidity', wind: 'Wind', pop: 'Rain chance',
+    todayRange: 'Today', hours: 'Next 24 hours', days: 'Next 7 days',
+    hoursHint: 'Temperature · rain chance', degree: '°',
+    now: 'Now', today: 'Today', tomorrow: 'Tomorrow',
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    sunTitle: 'Sunlight', sunrise: 'Sunrise', sunset: 'Sunset',
+    untilSunrise: 'Until sunrise', untilSunset: 'Until sunset',
+    daylight: 'Daylight', sunDetails: 'Daylight dial, golden & blue hours, moon phase & companions',
     dialTitle: 'Daylight Dial', horizon: 'Horizon 0°', noon: 'Noon',
-    sunrise: 'Sunrise', sunset: 'Sunset',
     sunsetIn: 'Sunset in {t}', sunriseIn: 'Sunrise in {t}',
-    daylightTotal: 'Daylight {total} · {pct}% elapsed',
     goldenHour: 'Golden Hour', blueHour: 'Blue Hour', lunarPhase: 'Lunar Phase',
     am: 'AM', pm: 'PM', illum: '{pct}% lit · Day {age}',
     altAz: 'Alt {alt}° · Az {az}° ({dir})',
@@ -287,22 +355,26 @@ const STRINGS = {
     },
   },
   'zh-CN': {
-    title: '天气 · 日晷光仪', refresh: '刷新', add: '＋ 添加位置', close: '收起',
+    title: '天气', refresh: '刷新', add: '＋ 添加位置', close: '收起',
     searchPlaceholder: '搜索城市，如 上海 / Tokyo', search: '搜索', searching: '搜索中…',
     addHere: '添加', remove: '删除 {name}',
     noMatches: '没有找到「{q}」。换个更短的地名，或加上省/国家再试。',
     searchFailed: '搜索失败', geocoderDown: '地点搜索需要访问 geocoding-api.open-meteo.com',
     addFailed: '没能添加这个地点', removeFailed: '没能删除这个地点',
     unitFailed: '没能保存单位',
-    emptyTitle: '还没有地点', emptyBody: '在上面搜一个城市，点一下就加上，它还会变成一张流动自然光带墙卡。',
+    emptyTitle: '还没有地点', emptyBody: '在上面搜一个城市，点一下就加上，它还会变成一张天气墙卡。',
     loadFailed: '读取天气失败', loadHint: 'api.open-meteo.com 不可达时也会这样',
     noPlugin: '天气插件没有响应',
-    feels: '体感', humidity: '湿度', wind: '风', pop: '降水',
-    hours: '未来 24 小时', days: '未来 7 天', degree: '°',
+    feels: '体感', humidity: '湿度', wind: '风', pop: '降水概率',
+    todayRange: '今日', hours: '未来 24 小时', days: '未来 7 天',
+    hoursHint: '气温 · 降水概率', degree: '°',
+    now: '现在', today: '今天', tomorrow: '明天',
+    weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+    sunTitle: '日光', sunrise: '日出', sunset: '日落',
+    untilSunrise: '距日出', untilSunset: '距日落',
+    daylight: '全天日照', sunDetails: '日晷、黄金/蓝调时刻、月相与亲友时区',
     dialTitle: '日晷与自然光仪', horizon: '地平线 0°', noon: '正午',
-    sunrise: '日出', sunset: '日落',
     sunsetIn: '距日落 {t}', sunriseIn: '距日出 {t}',
-    daylightTotal: '全天日照 {total} · 已过 {pct}%',
     goldenHour: '黄金时刻', blueHour: '蓝调时刻', lunarPhase: '月相仪',
     am: '晨', pm: '暮', illum: '月面 {pct}% · 月龄 {age} 天',
     altAz: '高度角 {alt}° · 方位 {az}° ({dir})',
@@ -335,6 +407,7 @@ let lastData = null;
 let busy = '';
 let loadSeq = 0;
 let compDrawerOpen = false;
+let sunDetailsOpen = false;
 
 function fmtDur(min) {
   const m = Math.max(0, Math.round(min || 0));
@@ -381,7 +454,6 @@ function lightGradient(b) {
 function moonDiscSvg(fraction) {
   const f = ((fraction || 0) % 1 + 1) % 1;
   const r = 15, cx = 17, cy = 17;
-  // Determine lit semicircle and terminator ellipse rx
   const waxing = f < 0.5;
   const phaseAngle = f * 2 * Math.PI;
   const rx = Math.abs(Math.cos(phaseAngle)) * r;
@@ -456,7 +528,7 @@ function buildDialSvg(dial, companions) {
       fill="#bae6fd" font-size="10">${esc(t('noon'))} ${esc(dial.sun.noon)} · ${dial.sun.peak_altitude}°</text>`;
   }
 
-  // Companion markers along the top-right / horizon orbit
+  // Companion markers
   let compSvg = '';
   (companions || []).forEach((c, idx) => {
     const cx = xOf(c.now_min || 0);
@@ -486,7 +558,6 @@ function buildDialSvg(dial, companions) {
       </filter>
     </defs>
 
-    <!-- Background vertical twilight bands -->
     <rect x="0" y="0" width="${W}" height="${H}" fill="#0a101d"/>
     ${bandRect(b.blue_am_start_min, b.sunrise_min, 'rgba(59,130,246,.16)')}
     ${bandRect(b.sunrise_min, b.golden_am_end_min, 'rgba(245,158,11,.18)')}
@@ -494,33 +565,25 @@ function buildDialSvg(dial, companions) {
     ${bandRect(b.golden_pm_start_min, b.sunset_min, 'rgba(245,158,11,.18)')}
     ${bandRect(b.sunset_min, b.blue_pm_end_min, 'rgba(59,130,246,.16)')}
 
-    <!-- Altitude reference lines (+6° golden, 0° horizon, -6° blue) -->
     <line x1="${padL}" y1="${yGold.toFixed(1)}" x2="${W - padR}" y2="${yGold.toFixed(1)}" stroke="rgba(251,191,36,.16)" stroke-dasharray="3 4"/>
     <line x1="${padL}" y1="${yBlue.toFixed(1)}" x2="${W - padR}" y2="${yBlue.toFixed(1)}" stroke="rgba(96,165,250,.18)" stroke-dasharray="3 4"/>
     <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="rgba(255,255,255,.32)" stroke-width="1"/>
     <text x="${W - padR - 4}" y="${(y0 - 4).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,.45)" font-size="9.5">${esc(t('horizon'))}</text>
 
-    <!-- Solar curve fills & strokes -->
     <path d="${areaD}" fill="url(#skyDay)" clip-path="url(#aboveH)"/>
     <path d="${areaD}" fill="url(#skyNight)" clip-path="url(#belowH)"/>
     <path d="${lineD}" fill="none" stroke="#fcd34d" stroke-width="2.2" clip-path="url(#aboveH)"/>
     <path d="${lineD}" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-opacity=".75" clip-path="url(#belowH)"/>
 
-    <!-- Companion overlays -->
     ${compSvg}
-
-    <!-- Sunrise / Noon / Sunset labels -->
     ${marks}
 
-    <!-- Live NOW drop line & glowing beacon -->
     <line x1="${nowX.toFixed(1)}" y1="${padT}" x2="${nowX.toFixed(1)}" y2="${H - padB}" stroke="${isDay ? 'rgba(253,224,71,.38)' : 'rgba(147,197,253,.35)'}" stroke-width="1"/>
     <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6" fill="${isDay ? '#fef08a' : '#dbeafe'}" stroke="#0b1120" stroke-width="1.8" filter="url(#sunGlow)"/>
 
-    <!-- Interactive hover crosshair -->
     <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="rgba(255,255,255,.45)" stroke-dasharray="2 2" visibility="hidden"/>
     <circle id="hoverDot" cx="0" cy="0" r="4" fill="#ffffff" stroke="#0b1120" stroke-width="1.5" visibility="hidden"/>
 
-    <!-- Axis -->
     ${ticks}
   </svg>`;
 }
@@ -555,7 +618,6 @@ function wireDialHover(dial) {
     const xSvg = ((e.clientX - rect.left) / rect.width) * W;
     const clampedX = Math.max(padL, Math.min(W - padR, xSvg));
     const minute = Math.round(((clampedX - padL) / plotW) * 1440);
-    // Interpolate altitude on 30-min curve
     const idx = Math.min(curve.length - 2, Math.max(0, Math.floor(minute / 30)));
     const p0 = curve[idx], p1 = curve[idx + 1];
     const frac = p1.m !== p0.m ? (minute - p0.m) / (p1.m - p0.m) : 0;
@@ -631,26 +693,34 @@ function paintPlaces() {
     </span>`).join('');
 }
 
-function renderDial(data) {
+function dayLabel(dateStr, index) {
+  if (index === 0) return t('today');
+  if (index === 1) return t('tomorrow');
+  const names = t('weekdays');
+  const dt = new Date(`${dateStr}T00:00:00`);
+  return Array.isArray(names) && !Number.isNaN(dt.getTime()) ? names[dt.getDay()] : '';
+}
+
+function renderSun(data) {
   const dial = data.daylight;
   if (!dial) return '';
   const b = dial.bands || {};
   const dl = dial.daylight || {};
   const moon = dial.moon || {};
   const sun = dial.sun || {};
+  const walk = dial.walk || {};
   const comps = data.companions || [];
 
-  const countdownTitle = dl.next_event === 'sunset'
-    ? t('sunsetIn', { t: fmtDur(dl.next_event_in_min) })
-    : t('sunriseIn', { t: fmtDur(dl.next_event_in_min) });
   const pctDone = Math.round((dl.progress || 0) * 100);
+  const nextIsSunset = dl.next_event === 'sunset';
+  const nextLabel = nextIsSunset ? t('untilSunset') : t('untilSunrise');
+  const nextVal = fmtDur(dl.next_event_in_min);
 
   const goldAm = b.sunrise && b.golden_am_end ? `${b.sunrise}–${b.golden_am_end}` : '—';
   const goldPm = b.golden_pm_start && b.sunset ? `${b.golden_pm_start}–${b.sunset}` : '—';
   const blueAm = b.blue_am_start && b.sunrise ? `${b.blue_am_start}–${b.sunrise}` : '—';
   const bluePm = b.sunset && b.blue_pm_end ? `${b.sunset}–${b.blue_pm_end}` : '—';
 
-  // Quick-pin buttons for other saved locations not yet in companions
   const otherLocs = ((config && config.locations) || []).filter(
     (l) => l.id !== currentId && !comps.some((c) => c.name === l.name)
   );
@@ -681,86 +751,94 @@ function renderDial(data) {
     `<span class="ribbon-comp" title="${esc(c.label)} ${esc(c.local_time)}" style="left:${pctMin(c.now_min)};background:${idx === 0 ? '#c4b5fd' : '#6ee7b7'}"></span>`
   ).join('');
 
-  return `<div class="dial-card">
-    <div class="dial-top">
-      <div class="dial-title">☀ ${esc(t('dialTitle'))}</div>
+  return `<section class="sun-card">
+    <div class="sun-head">
+      <span class="sun-title">☀ ${esc(t('sunTitle'))}</span>
       <span class="phase-tag">${esc(sun.phase_text || '')}</span>
+      ${walk.text ? `<span class="walk-pill ${esc(walk.level || '')}">${esc(walk.text)}</span>` : ''}
+      <span class="spacer"></span>
       <span class="sun-meta">${esc(dial.local_time)} · ${esc(t('altAz', {
         alt: (sun.altitude >= 0 ? '+' : '') + sun.altitude,
         az: sun.azimuth,
         dir: compassDir(sun.azimuth),
       }))}</span>
-      <span class="spacer"></span>
-      <button id="compToggle" class="ghost" type="button" style="font-size:12px;padding:3px 9px">${esc(t('addComp'))} (${comps.length}/2)</button>
     </div>
 
-    <div class="dial-stage">
-      ${buildDialSvg(dial, comps)}
-      <div class="dial-tip" id="dialTip"></div>
-    </div>
-
-    <div class="ribbon-row">
-      <div class="ribbon-bar" style="background:${lightGradient(b)}">
-        <div class="ribbon-shimmer"></div>
-        ${compRibbonDots}
-        <span class="ribbon-beacon" style="left:${pctMin(dial.now_min)}"></span>
-      </div>
-      <div class="ribbon-axis">
-        <span>00:00</span>
-        <span>${esc(t('sunrise'))} ${esc(b.sunrise || '—')}</span>
-        <span>${esc(t('noon'))} ${esc(sun.noon || '—')}</span>
-        <span>${esc(t('sunset'))} ${esc(b.sunset || '—')}</span>
-        <span>24:00</span>
+    <div class="sun-stats">
+      <div class="sun-stat"><div class="k">${esc(t('sunrise'))}</div><div class="v">${esc(b.sunrise || '—')}</div></div>
+      <div class="sun-stat"><div class="k">${esc(t('sunset'))}</div><div class="v">${esc(b.sunset || '—')}</div></div>
+      <div class="sun-stat"><div class="k">${esc(t('daylight'))}</div><div class="v">${esc(fmtDur(dl.total_min))}</div></div>
+      <div class="sun-stat">
+        <div class="k">${esc(nextLabel)}</div><div class="v">${esc(nextVal)}</div>
+        <div class="sun-progress"><i style="width:${pctDone}%"></i></div>
       </div>
     </div>
 
-    <div class="astro-grid">
-      <div class="astro-box">
-        <div class="astro-k">⏳ ${esc(dl.next_event === 'sunset' ? t('sunset') : t('sunrise'))}</div>
-        <div class="astro-v">${esc(countdownTitle)}</div>
-        <div class="astro-sub">${esc(t('daylightTotal', { total: fmtDur(dl.total_min), pct: pctDone }))}</div>
-        <div class="prog"><i style="width:${pctDone}%"></i></div>
-      </div>
-      <div class="astro-box">
-        <div class="astro-k">🌅 ${esc(t('goldenHour'))}</div>
-        <div class="astro-v" style="color:var(--gold)">${esc(goldPm)}</div>
-        <div class="astro-sub">${esc(t('am'))} ${esc(goldAm)} · ${esc(t('pm'))} ${esc(goldPm)}</div>
-      </div>
-      <div class="astro-box">
-        <div class="astro-k">🌆 ${esc(t('blueHour'))}</div>
-        <div class="astro-v" style="color:var(--blue)">${esc(bluePm)}</div>
-        <div class="astro-sub">${esc(t('am'))} ${esc(blueAm)} · ${esc(t('pm'))} ${esc(bluePm)}</div>
-      </div>
-      <div class="astro-box">
-        <div class="astro-k">${esc(moon.icon || '🌙')} ${esc(t('lunarPhase'))}</div>
-        <div class="moon-row">
-          ${moonDiscSvg(moon.fraction)}
-          <div>
-            <div class="astro-v" style="font-size:15px">${esc(moon.phase_text || '')}</div>
-            <div class="astro-sub">${esc(t('illum', { pct: moon.illumination ?? 0, age: moon.age_days ?? 0 }))}</div>
+    <div class="ribbon-bar" style="background:${lightGradient(b)}">
+      ${compRibbonDots}
+      <span class="ribbon-beacon" style="left:${pctMin(dial.now_min)}"></span>
+    </div>
+    <div class="ribbon-axis">
+      <span>00:00</span>
+      <span>${esc(t('sunrise'))} ${esc(b.sunrise || '—')}</span>
+      <span>${esc(t('noon'))} ${esc(sun.noon || '—')}</span>
+      <span>${esc(t('sunset'))} ${esc(b.sunset || '—')}</span>
+      <span>24:00</span>
+    </div>
+
+    <details class="sun-details" id="sunDetails" ${sunDetailsOpen ? 'open' : ''}>
+      <summary>${esc(t('sunDetails'))}</summary>
+      <div class="sun-details-body">
+        <div class="dial-stage">
+          ${buildDialSvg(dial, comps)}
+          <div class="dial-tip" id="dialTip"></div>
+        </div>
+
+        <div class="astro-grid">
+          <div class="astro-box">
+            <div class="astro-k">🌅 ${esc(t('goldenHour'))}</div>
+            <div class="astro-v" style="color:var(--gold)">${esc(goldPm)}</div>
+            <div class="astro-sub">${esc(t('am'))} ${esc(goldAm)} · ${esc(t('pm'))} ${esc(goldPm)}</div>
+          </div>
+          <div class="astro-box">
+            <div class="astro-k">🌆 ${esc(t('blueHour'))}</div>
+            <div class="astro-v" style="color:var(--blue)">${esc(bluePm)}</div>
+            <div class="astro-sub">${esc(t('am'))} ${esc(blueAm)} · ${esc(t('pm'))} ${esc(bluePm)}</div>
+          </div>
+          <div class="astro-box">
+            <div class="astro-k">${esc(moon.icon || '🌙')} ${esc(t('lunarPhase'))}</div>
+            <div class="moon-row">
+              ${moonDiscSvg(moon.fraction)}
+              <div>
+                <div class="astro-v" style="font-size:15px">${esc(moon.phase_text || '')}</div>
+                <div class="astro-sub">${esc(t('illum', { pct: moon.illumination ?? 0, age: moon.age_days ?? 0 }))}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="comp-section">
+          <div class="comp-head">
+            <span class="muted" style="font-weight:600">${esc(t('companionsTitle'))}</span>
+            <span class="spacer"></span>
+            <button id="compToggle" class="ghost" type="button" style="font-size:12px;padding:3px 9px">${esc(t('addComp'))} (${comps.length}/2)</button>
+          </div>
+          ${compCards}
+          <div class="comp-drawer" id="compDrawer" ${compDrawerOpen ? '' : 'hidden'}>
+            <form id="compForm">
+              <input id="compLabel" type="text" maxlength="24" placeholder="${esc(t('compLabelPh'))}">
+              <input id="compQ" type="search" autocomplete="off" placeholder="${esc(t('compCityPh'))}">
+              <button id="compGo" class="primary" type="submit">${esc(t('search'))}</button>
+            </form>
+            ${otherLocs.length ? `<div class="quick-locs"><span class="muted">${esc(t('compQuick'))}</span>${otherLocs.map((l) =>
+              `<button type="button" data-quick-comp="${esc(l.id)}">＋ ${esc(l.name)}</button>`
+            ).join('')}</div>` : ''}
+            <div class="results" id="compResults"></div>
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="comp-section">
-      <div class="comp-head">
-        <span class="muted" style="font-weight:600">${esc(t('companionsTitle'))}</span>
-      </div>
-      ${compCards}
-      <div class="comp-drawer" id="compDrawer" ${compDrawerOpen ? '' : 'hidden'}>
-        <form id="compForm">
-          <input id="compLabel" type="text" maxlength="24" placeholder="${esc(t('compLabelPh'))}">
-          <input id="compQ" type="search" autocomplete="off" placeholder="${esc(t('compCityPh'))}">
-          <button id="compGo" class="primary" type="submit">${esc(t('search'))}</button>
-        </form>
-        ${otherLocs.length ? `<div class="quick-locs"><span class="muted">${esc(t('compQuick'))}</span>${otherLocs.map((l) =>
-          `<button type="button" data-quick-comp="${esc(l.id)}">＋ ${esc(l.name)}</button>`
-        ).join('')}</div>` : ''}
-        <div class="results" id="compResults"></div>
-      </div>
-    </div>
-  </div>`;
+    </details>
+  </section>`;
 }
 
 function render(data) {
@@ -768,53 +846,82 @@ function render(data) {
   const now = data.now;
   const unit = data.unit;
   const today = data.days[0] || {};
-  const walk = (data.daylight && data.daylight.walk) || {};
 
-  const hours = data.hours.slice(0, 24).map((h) => `
-    <div class="hour">
-      <div class="t">${esc(h.t.slice(11, 16))}</div>
+  const facts = [
+    [t('feels'), `${Math.round(now.apparent)}${esc(unit)}`],
+    [t('humidity'), `${esc(now.humidity ?? '—')}%`],
+    [t('wind'), `${esc(now.wind ?? '—')} km/h`],
+    [t('pop'), `${today.pop ?? '—'}%`],
+  ].map(([k, v]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join('');
+
+  const hours = data.hours.slice(0, 24).map((h, i) => {
+    const pop = h.pop;
+    const likely = typeof pop === 'number' && pop >= 20;
+    return `<div class="hour${i === 0 ? ' now' : ''}">
+      <div class="t">${i === 0 ? esc(t('now')) : esc(h.t.slice(11, 16))}</div>
       <div class="i">${esc(h.icon)}</div>
       <div class="v">${Math.round(h.temp)}${esc(t('degree'))}</div>
-      <div class="p">${h.pop ?? '—'}%</div>
-    </div>`).join('');
+      <div class="p${likely ? ' likely' : ''}">${pop == null ? '—' : `${pop}%`}</div>
+    </div>`;
+  }).join('');
 
-  const days = data.days.map((d) => {
-    const sr = d.sunrise ? String(d.sunrise).slice(11, 16) : '';
-    const ss = d.sunset ? String(d.sunset).slice(11, 16) : '';
+  const lows = data.days.map((d) => d.lo).filter((v) => typeof v === 'number');
+  const highs = data.days.map((d) => d.hi).filter((v) => typeof v === 'number');
+  const weekMin = lows.length ? Math.min(...lows) : 0;
+  const weekMax = highs.length ? Math.max(...highs) : 1;
+  const weekSpan = Math.max(1, weekMax - weekMin);
+
+  const days = data.days.map((d, i) => {
+    const left = typeof d.lo === 'number' ? ((d.lo - weekMin) / weekSpan) * 100 : 0;
+    const width = (typeof d.lo === 'number' && typeof d.hi === 'number')
+      ? Math.max(4, ((d.hi - d.lo) / weekSpan) * 100) : 0;
+    const popLikely = typeof d.pop === 'number' && d.pop >= 20;
     return `<div class="day">
-      <span class="d">${esc(d.date.slice(5))}</span>
-      <span class="sun-mm">${sr && ss ? `${esc(sr)}–${esc(ss)}` : ''}</span>
-      <span class="p">${d.pop ?? '—'}%</span>
+      <span class="d">${esc(dayLabel(d.date, i))}<small>${esc(d.date.slice(5))}</small></span>
       <span class="i">${esc(d.icon)}</span>
       <span class="x">${esc(d.text)}</span>
-      <span class="t"><span class="hi">${Math.round(d.hi)}${esc(t('degree'))}</span> <span class="lo">${Math.round(d.lo)}${esc(t('degree'))}</span></span>
+      <span class="p${popLikely ? ' likely' : ''}">${d.pop ?? '—'}%</span>
+      <span class="range-track" aria-hidden="true"><span class="range-fill" style="left:${Math.min(96, left).toFixed(1)}%;width:${Math.min(100 - Math.min(96, left), width).toFixed(1)}%"></span></span>
+      <span class="t"><span class="lo">${Math.round(d.lo)}${esc(t('degree'))}</span><span class="hi">${Math.round(d.hi)}${esc(t('degree'))}</span></span>
     </div>`;
   }).join('');
 
   $('body').innerHTML = `
     <div class="hero">
-      <div class="icon">${esc(now.icon)}</div>
-      <div class="now">${Math.round(now.temp)}<span class="muted">${esc(unit)}</span></div>
-      <div class="info">
-        <div class="hero-head">
-          <div style="font-size:15px">${esc(now.text)} · ${esc(data.location.name)}</div>
-          ${walk.text ? `<span class="walk-pill ${esc(walk.level || '')}">${esc(walk.text)}</span>` : ''}
-        </div>
-        <div class="facts">
-          <div class="fact"><div class="k">${esc(t('feels'))}</div><div class="v">${Math.round(now.apparent)}${esc(unit)}</div></div>
-          <div class="fact"><div class="k">${esc(t('humidity'))}</div><div class="v">${esc(now.humidity)}%</div></div>
-          <div class="fact"><div class="k">${esc(t('wind'))}</div><div class="v">${esc(now.wind)} km/h</div></div>
-          <div class="fact"><div class="k">${esc(t('pop'))}</div><div class="v">${today.pop ?? '—'}%</div></div>
+      <div class="hero-main">
+        <div class="icon">${esc(now.icon)}</div>
+        <div class="temp-wrap"><span class="now">${Math.round(now.temp)}</span><span class="unit">${esc(unit)}</span></div>
+        <div class="desc">
+          <div class="cond">${esc(now.text)}</div>
+          <div class="place-name">${esc(data.location.name)}</div>
+          <div class="range">${esc(t('todayRange'))} <span class="hi">${Math.round(today.hi)}${esc(t('degree'))}</span> / <span class="lo">${Math.round(today.lo)}${esc(t('degree'))}</span></div>
         </div>
       </div>
+      <div class="facts">${facts}</div>
     </div>
-    ${renderDial(data)}
-    <section><h2>${esc(t('hours'))}</h2><div class="strip">${hours}</div></section>
-    <section><h2>${esc(t('days'))}</h2><div class="days">${days}</div></section>`;
+
+    <section>
+      <div class="sec-head"><h2>${esc(t('hours'))}</h2><span class="muted">${esc(t('hoursHint'))}</span></div>
+      <div class="hour-card"><div class="hours">${hours}</div></div>
+    </section>
+
+    <section>
+      <div class="sec-head"><h2>${esc(t('days'))}</h2></div>
+      <div class="days-card">${days}</div>
+    </section>
+    ${renderSun(data)}`;
 
   $('stamp').textContent = now.time.replace('T', ' ');
   if (data.daylight) wireDialHover(data.daylight);
+  wireSunUI();
   wireCompanionUI();
+}
+
+function wireSunUI() {
+  const details = $('sunDetails');
+  if (details) {
+    details.addEventListener('toggle', () => { sunDetailsOpen = details.open; });
+  }
 }
 
 function wireCompanionUI() {
@@ -1040,6 +1147,17 @@ function applyLang(code) {
 }
 window.addEventListener('storage', (e) => {
   if (e.key === 'ihub.lang') applyLang(e.newValue);
+});
+
+/* Host theme: the workbench posts { type: 'ihub:theme', theme } on load and on every switch. */
+function applyTheme(theme) {
+  if (theme !== 'light' && theme !== 'dark') return;
+  document.documentElement.dataset.theme = theme;
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (m && typeof m === 'object' && m.type === 'ihub:theme') applyTheme(m.theme);
 });
 
 (async () => {

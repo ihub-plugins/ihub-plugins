@@ -16,7 +16,11 @@ host bundle at build time, so a runtime `import()` of third-party code would tie
 host's React tree, component paths and i18n provider — and a plugin written in anything else could
 not ship a screen at all. An iframe has exactly one contract, the HTTP API, which the plugin already
 speaks. The panel can still reach `/api/*` (same origin) and reads the UI language from
-`/api/settings:ui_language`.
+`/api/settings:ui_language` at load (the host remounts the frame when the user switches language).
+Its theme is independent of the OS's `prefers-color-scheme`: the host posts
+`{ type: 'ihub:theme', theme: 'light' | 'dark' }` to the panel on load and whenever ihub switches
+day/night, so a panel should listen for that message (and fall back to `prefers-color-scheme` when
+opened standalone).
 
 Rules the loader enforces at startup (a bad declaration is red, never a dead page): the value is a
 string, a relative path inside the plugin directory (no `..`, no absolute), and the file exists.

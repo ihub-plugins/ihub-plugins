@@ -10,7 +10,11 @@
     - 文案来自 /api/settings 的 ui_language，不读 localStorage，也不依赖宿主前端。
   -->
   <style>
-    :root { color-scheme: light dark; }
+    :root { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) { color-scheme: dark; }
+    }
     body { font: 14px/1.6 system-ui, -apple-system, sans-serif; margin: 28px; max-width: 640px; }
     h1 { font-size: 18px; margin: 0 0 4px; }
     p.sub { margin: 0 0 20px; opacity: .65; }
@@ -57,6 +61,17 @@
     $('sub').textContent = t('sub')
     $('greet').textContent = t('greet')
   }
+
+  /* Host theme: the workbench posts { type: 'ihub:theme', theme } on load and on every switch. */
+  function applyTheme(theme) {
+    if (theme !== 'light' && theme !== 'dark') return
+    document.documentElement.dataset.theme = theme
+  }
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent) return
+    const m = e.data
+    if (m && typeof m === 'object' && m.type === 'ihub:theme') applyTheme(m.theme)
+  })
 
   async function call(url) {
     const res = await fetch(url, { headers: { accept: 'application/json' } })

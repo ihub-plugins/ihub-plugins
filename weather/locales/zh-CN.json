@@ -1,7 +1,7 @@
 {
   "name": "天气",
-  "description": "实时天气、昼夜光照天文表盘、黄金/蓝调时刻与七日预报（免 key）",
-  "cli.help": "按地点的天气与昼夜光照（open-meteo，免 key）",
+  "description": "实时天气、逐小时与七日预报，附日光与黄金时刻时间（open-meteo，免 key）",
+  "cli.help": "按地点的天气、逐小时与七日预报（open-meteo，免 key）",
   "cli.now": "当前实况",
   "cli.forecast": "未来七天",
   "cli.list": "列出已配置的地点",
@@ -69,13 +69,8 @@
   "walk.hot": "酷热 · 注意避暑",
   "walk.cold": "严寒 · 注意保暖",
   "walk.night": "已入夜",
-  "hero.hi": "高",
-  "hero.lo": "低",
   "hero.feels": "体感",
   "hero.humidity": "湿度",
-  "hero.sunset_in": "距日落 {time}",
-  "hero.sunrise_in": "距日出 {time}",
-  "hero.daylight_left": "余光 {time}",
   "cli.now_line": "{name}  {temp} {icon} {text} · 湿度 {humidity}% · 风 {wind} km/h",
   "cli.day_line": "  {date}  {icon} {text}  {hi}/{lo} 降水 {pop}%",
   "cli.list_line": "{id}  {name}  {lat}, {lon}",
@@ -96,5 +91,7 @@
   "cell.block.temp": "气温",
   "cell.block.hi": "最高",
   "cell.block.lo": "最低",
-  "cell.header": "今天 {hi} / {lo} · {text}"
+  "cell.header": "今天 {hi} / {lo} · {text}",
+  "hero.wind": "风",
+  "hero.pop": "降水"
 }

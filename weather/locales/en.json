@@ -1,7 +1,7 @@
 {
   "name": "Weather",
-  "description": "Live weather, astronomical daylight dial, golden/blue hour & 7-day forecast (open-meteo, no key)",
-  "cli.help": "Weather & daylight dial per configured location (open-meteo, no key)",
+  "description": "Live weather, hourly & 7-day forecast, plus daylight and golden hour times (open-meteo, no key)",
+  "cli.help": "Weather, hourly & 7-day forecast per configured location (open-meteo, no key)",
   "cli.now": "Current conditions",
   "cli.forecast": "Seven-day forecast",
   "cli.list": "List configured locations",
@@ -69,13 +69,8 @@
   "walk.hot": "Too hot outside",
   "walk.cold": "Biting cold",
   "walk.night": "After dark",
-  "hero.hi": "H",
-  "hero.lo": "L",
   "hero.feels": "feels",
   "hero.humidity": "humidity",
-  "hero.sunset_in": "Sunset in {time}",
-  "hero.sunrise_in": "Sunrise in {time}",
-  "hero.daylight_left": "{time} light left",
   "cli.now_line": "{name}  {temp} {icon} {text} · humidity {humidity}% · wind {wind} km/h",
   "cli.day_line": "  {date}  {icon} {text}  {hi}/{lo} rain {pop}%",
   "cli.list_line": "{id}  {name}  {lat}, {lon}",
@@ -96,5 +91,7 @@
   "cell.block.temp": "Temp",
   "cell.block.hi": "High",
   "cell.block.lo": "Low",
-  "cell.header": "Today {hi} / {lo} · {text}"
+  "cell.header": "Today {hi} / {lo} · {text}",
+  "hero.wind": "Wind",
+  "hero.pop": "Rain"
 }

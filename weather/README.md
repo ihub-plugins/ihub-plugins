@@ -15,9 +15,15 @@ ihub weather forecast                                      # 7 days
 ihub weather list && ihub weather remove 上海
 ```
 
-The wall card **draws itself**: a hero (icon, temperature, condition), one facts line and the next 24
-hours as a small curve, all in a sandboxed iframe that gets its numbers over `postMessage` — no network,
-no host API (see the host's `docs/plugin-trust.md`). The panel is where the detail lives.
+The wall card **draws itself** with weather first: a hero row (icon, temperature, condition, high/low),
+a compact facts row (feels like, humidity, wind, rain chance) and a quiet footer with a thin 24-hour
+light track, sunrise/sunset and moon — all in a sandboxed iframe that gets its numbers over
+`postMessage` (no network, no host API; see the host's `docs/plugin-trust.md`).
+
+The panel is also weather first: current conditions, the next 24 hours and the 7-day forecast come
+first. Sunlight is a compact card below them (sunrise, sunset, daylight length, next sunset/sunrise and
+a slim light ribbon); the full solar dial, golden/blue hours, moon phase and cross-timezone companions
+stay available under its expandable details.
 
 The same three moves live in the panel at `/?tool=weather`: **添加位置** searches open-meteo's free
 gazetteer, one click adds the result, the ✕ on a place removes it, and the `°C`/`°F` switch saves the
@@ -43,8 +49,9 @@ empty list for "no such place" is a normal answer, not an error).
 | File | What it is |
 | --- | --- |
 | `plugin.json` | the declaration: id, `@key` name/description, faces, `presentation.panel` |
-| `plugin.py` | code hooks (`ready`, `status`, `tiles`) and the handlers those faces name |
+| `plugin.py` | code hooks (`ready`, `status`, `tiles`), the weather-first wall card and the handlers those faces name |
 | `weather_impl.py` | everything with no host knowledge: config file, open-meteo read + place search, WMO code table |
+| `weather_astro.py` | pure-stdlib solar/lunar ephemeris behind the daylight card (dial, twilight bands, moon, companions) |
 | `locales/{en,zh-CN}.json` | this plugin's own strings, registered as `plugins.weather.*` |
 | `panel/index.html` | one self-contained screen; no build step, no dependencies |
 
