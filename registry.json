@@ -1,0 +1,112 @@
+{
+  "plugins": [
+    {
+      "id": "agent-office",
+      "name": "Agent Office",
+      "name_zh": "Agent 办公室",
+      "author": "ihub-plugins",
+      "description": "Live 3D/2D office and activity workbench for your local coding agents",
+      "description_zh": "实时 3D/2D Agent 办公室与分组工作台，直读本机各编码 Agent 会话",
+      "repo": "ihub-plugins/ihub-plugin-agent-office"
+    },
+    {
+      "id": "dev-topology",
+      "name": "Dev Topology",
+      "name_zh": "开发拓扑 · Dev Topology",
+      "author": "ihub-plugins",
+      "description": "Live local service & port topology map — discover listening servers, active localhost links, probes & quick controls",
+      "description_zh": "本地开发服务与端口拓扑图 — 实时发现监听进程、服务间调用链路、延迟探测与一键启停",
+      "repo": "ihub-plugins/ihub-plugin-dev-topology"
+    },
+    {
+      "id": "markets",
+      "name": "Markets",
+      "name_zh": "行情",
+      "author": "ihub-plugins",
+      "description": "Live stock & crypto terminal with interactive charts, sparklines, and wall cards (no API key)",
+      "description_zh": "股票与加密货币实时行情终端：交互 K 线、分时走势与墙面卡片（免 key）",
+      "repo": "ihub-plugins/ihub-plugin-markets"
+    },
+    {
+      "id": "memos",
+      "name": "Memos",
+      "name_zh": "Memos",
+      "author": "ihub-plugins",
+      "description": "Jot things down and review them by day",
+      "description_zh": "随手记录与按日回顾",
+      "repo": "ihub-plugins/ihub-plugin-memos"
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "name_zh": "音乐",
+      "author": "ihub-plugins",
+      "description": "Music Assistant player with local Sendspin lossless playback, playlists and wall card (pure Go)",
+      "description_zh": "Music Assistant 播放器：本机 Sendspin 无损播放、歌单搜索与墙面卡片（纯 Go）",
+      "repo": "ihub-plugins/ihub-plugin-music"
+    },
+    {
+      "id": "net-atlas",
+      "name": "Net Atlas",
+      "name_zh": "网络地球仪",
+      "author": "ihub-plugins",
+      "description": "Live 3D globe & traffic radar for your machine's outbound network connections",
+      "description_zh": "本机实时外连流量 3D 地球仪与进程网络审计雷达",
+      "repo": "ihub-plugins/ihub-plugin-net-atlas"
+    },
+    {
+      "id": "rclone",
+      "name": "Rclone disks",
+      "name_zh": "Rclone 磁盘",
+      "author": "ihub-plugins",
+      "description": "Mount rclone remotes (encrypted or plain) and watch the mounts",
+      "description_zh": "挂载 rclone 配置里的远端（含加密盘），并盯着挂载本身",
+      "repo": "ihub-plugins/ihub-plugin-rclone"
+    },
+    {
+      "id": "repo-orbit",
+      "name": "Repo Orbit",
+      "name_zh": "仓库星轨",
+      "author": "ihub-plugins",
+      "description": "Local Git workspace radar — orbital repo health map, worktrees, commit pulse & safe one-click Git actions",
+      "description_zh": "本机 Git 工作区观测台——星轨健康雷达、Worktree 卫星、提交脉冲与安全快捷同步",
+      "repo": "ihub-plugins/ihub-plugin-repo-orbit"
+    },
+    {
+      "id": "sticky-notes",
+      "name": "Sticky Notes",
+      "name_zh": "便利贴",
+      "author": "ihub-plugins",
+      "description": "Colorful sticky notes with checklist toggles and desktop stationery wall cards",
+      "description_zh": "彩色便签、清单勾选与桌面信纸墙卡",
+      "repo": "ihub-plugins/ihub-plugin-sticky-notes"
+    },
+    {
+      "id": "token-ledger",
+      "name": "Token Ledger",
+      "name_zh": "算力账本",
+      "author": "ihub-plugins",
+      "description": "Local AI compute observatory: token burn, equivalent cost, cache hit rate, heatmap & Sankey flow",
+      "description_zh": "本机 AI 算力账本与烧钱雷达：Token 消耗、等效花费、缓存命中率、热力图与桑基流向图",
+      "repo": "ihub-plugins/ihub-plugin-token-ledger"
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "name_zh": "天气",
+      "author": "ihub-plugins",
+      "description": "Live weather, hourly & 7-day forecast, plus daylight & golden hour times (open-meteo, no key)",
+      "description_zh": "实时天气、逐小时与七日预报，附日光与黄金时刻（open-meteo，免 key）",
+      "repo": "ihub-plugins/ihub-plugin-weather"
+    },
+    {
+      "id": "zdic",
+      "name": "Zdic",
+      "name_zh": "汉典",
+      "author": "ihub-plugins",
+      "description": "Pronunciation, radicals, stroke counts and definitions for Chinese characters and words",
+      "description_zh": "查字词读音、部首笔画与释义",
+      "repo": "ihub-plugins/ihub-plugin-zdic"
+    }
+  ]
+}

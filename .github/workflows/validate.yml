@@ -1,0 +1,15 @@
+name: Validate registry
+on:
+  push:
+    paths: ["registry.json", "verify.go"]
+  pull_request:
+    paths: ["registry.json", "verify.go"]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+      - run: go run verify.go
