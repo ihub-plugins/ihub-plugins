@@ -91,6 +91,15 @@
       "repo": "ihub-plugins/ihub-plugin-token-ledger"
     },
     {
+      "id": "wallpaper",
+      "name": "Wallpaper",
+      "name_zh": "壁纸",
+      "author": "ihub-plugins",
+      "description": "Cross-platform wallpaper switcher with Bing Daily, Wallhaven, Unsplash, and local folders",
+      "description_zh": "跨平台壁纸切换器：Bing 每日、Wallhaven、Unsplash 与本地图库",
+      "repo": "ihub-plugins/ihub-plugin-wallpaper"
+    },
+    {
       "id": "weather",
       "name": "Weather",
       "name_zh": "天气",
